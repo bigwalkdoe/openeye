@@ -33,8 +33,7 @@ const PORTAL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 /// # Errors
 /// Returns an error when the portal cannot be reached, the session is refused,
 /// no monitor stream is offered, or the frame cannot be read.
-pub fn grab_frame(token_path: &Path) -> Result<RawFrame, CaptureError> {
-    let runtime = tokio::runtime::Runtime::new().map_err(|error| CaptureError::System(error.to_string()))?;
+pub fn grab_frame(runtime: &tokio::runtime::Runtime, token_path: &Path) -> Result<RawFrame, CaptureError> {
     let portal_result = runtime.block_on(async {
         match tokio::time::timeout(PORTAL_TIMEOUT, grab(token_path)).await {
             Ok(result) => result,
