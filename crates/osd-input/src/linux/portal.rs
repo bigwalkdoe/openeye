@@ -15,6 +15,7 @@ use ashpd::desktop::remote_desktop::{
     NotifyPointerMotionOptions, RemoteDesktop, SelectDevicesOptions, StartOptions,
 };
 use osd_command::Modifiers;
+use std::io::Write;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -36,6 +37,8 @@ fn load_restore_token() -> Option<String> {
 }
 
 /// Saves the restore token for later sessions.
+///
+/// Written with mode 0600 so the token cannot be read by other users.
 fn save_restore_token(token: &str) -> Result<(), InputError> {
     let path = restore_token_path();
     if let Some(parent) = path.parent() {
@@ -46,11 +49,22 @@ fn save_restore_token(token: &str) -> Result<(), InputError> {
         })?;
     }
     let token = token.to_owned();
-    std::fs::write(&path, &token).map_err(|error| {
-        InputError::EventCreation(Box::leak(
-            format!("could not save the restore token: {error}").into_boxed_str(),
-        ))
-    })
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .mode(0o600)
+        .open(&path)
+        .map_err(|error| {
+            InputError::EventCreation(Box::leak(
+                format!("could not open the restore token file: {error}").into_boxed_str(),
+            ))
+        })?
+        .write_all(token.as_bytes())
+        .map_err(|error| {
+            InputError::EventCreation(Box::leak(
+                format!("could not save the restore token: {error}").into_boxed_str(),
+            ))
+        })
 }
 
 /// Tracks the pointer position the sink has sent, for `pointer_position`.

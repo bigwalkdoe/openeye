@@ -12,6 +12,7 @@ use ashpd::desktop::screencast::{
     CursorMode, Screencast, SelectSourcesOptions, SourceType, StartCastOptions,
 };
 use ashpd::desktop::{CreateSessionOptions, PersistMode};
+use std::io::Write;
 use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 
@@ -234,7 +235,6 @@ mod tests {
 
     #[test]
     fn remover_guard_deletes_file_on_drop() {
-        use std::io::Write;
         let dir = std::env::temp_dir();
         let path = dir.join(format!("osd-remover-test-{}.jpg", std::process::id()));
         {

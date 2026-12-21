@@ -11,6 +11,8 @@ use crate::{CaptureError, Frame, MIN_PICTURE_WIDTH, PixelLayout, Region, picture
 use image::RgbaImage;
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops;
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -239,7 +241,13 @@ pub fn matches_monitor(
 /// # Errors
 /// Returns an error when the file cannot be written.
 pub fn save_restore_token(path: &Path, token: &str) -> Result<(), CaptureError> {
-    std::fs::write(path, token)
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(|error| CaptureError::System(format!("could not open the restore token file: {error}")))?
+        .write_all(token.as_bytes())
         .map_err(|error| CaptureError::System(format!("could not save the restore token: {error}")))
 }
 
@@ -327,6 +335,21 @@ impl PixelFormat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn restore_token_is_written_with_0600_permissions() {
+        let dir = std::env::temp_dir().join(format!("osd-token-perms-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("restore");
+        save_restore_token(&path, "token-123").expect("writing a token works");
+        let mode = std::fs::metadata(&path)
+            .expect("reading token metadata works")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600, "restore token must be 0600");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn bgrx_to_rgba_swaps_channels() {
