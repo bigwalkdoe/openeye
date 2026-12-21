@@ -613,11 +613,13 @@ fn protected_frontmost_app() -> Option<String> {
 }
 
 /// Refuses to go on while an app that holds secrets is frontmost.
+///
+/// Linux has no accessibility API to detect the frontmost app, so we cannot
+/// verify that an app holding secrets is not frontmost. Fail closed: refuse
+/// every risky action rather than silently allowing it. Screen capture is a
+/// separate, documented limitation (see SECURITY.md).
 fn refuse_protected_app() -> Result<(), String> {
-    match protected_frontmost_app() {
-        Some(app) => Err(format!("{app} is protected; OpenEye does not control or read it")),
-        None => Ok(()),
-    }
+    Err("protected-app detection is unavailable on Linux; risky actions are refused".to_owned())
 }
 
 /// Reacts to the model's events.
@@ -1355,6 +1357,11 @@ impl Worker {
             // one that can be outlined.
             return Err("opening apps, arranging windows and inspect are not available on Linux".to_owned());
         }
+        if matches!(command, Command::Text(_)) {
+            // Typing is a risky write action: we cannot verify the frontmost app is not
+            // one that holds secrets, so refuse it.
+            return Err("typing is refused on Linux: protected-app detection is unavailable".to_owned());
+        }
         if let Command::Find(text) = command {
             if self.is_stale(turn) || IS_SHUTTING_DOWN.load(Ordering::SeqCst) {
                 return Err(batch::INTERRUPTED.to_owned());
@@ -1483,5 +1490,21 @@ fn cursor_target(command: &Command) -> Option<Point> {
         Command::Click { at: Some(point), .. } => Some(*point),
         Command::Drag { path, .. } => path.last().copied(),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuse_protected_app_fails_closed_on_linux() {
+        // Protected-app detection is unavailable on Linux, so every risky action
+        // must be refused rather than silently allowed.
+        assert!(refuse_protected_app().is_err());
+        assert_eq!(
+            refuse_protected_app().unwrap_err(),
+            "protected-app detection is unavailable on Linux; risky actions are refused"
+        );
     }
 }
