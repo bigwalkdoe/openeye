@@ -1503,7 +1503,7 @@ mod tests {
         // must be refused rather than silently allowed.
         assert!(refuse_protected_app().is_err());
         assert_eq!(
-            refuse_protected_app().unwrap_err(),
+            refuse_protected_app().expect_err("refuse_protected_app must always fail on Linux"),
             "protected-app detection is unavailable on Linux; risky actions are refused"
         );
     }
