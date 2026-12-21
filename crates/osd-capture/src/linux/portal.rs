@@ -41,11 +41,26 @@ pub fn grab_frame(token_path: &Path) -> Result<RawFrame, CaptureError> {
             Err(_) => Err(CaptureError::TimedOut),
         }
     });
-    if portal_result.is_ok() {
-        return portal_result;
+    match portal_result {
+        Ok(frame) => return Ok(frame),
+        Err(CaptureError::PortalDenied) => {
+            // An explicit denial must not be worked around by falling back to
+            // spectacle: the person (or the compositor) said no, and we respect it.
+            return Err(CaptureError::PortalDenied);
+        }
+        Err(_) => {
+            tracing::debug!("portal capture failed, falling back to spectacle");
+        }
     }
-    tracing::debug!("portal capture timed out, falling back to spectacle");
     spectacle_capture()
+}
+
+/// True when a portal error should be worked around by falling back to spectacle.
+///
+/// An explicit `PortalDenied` is respected: the person or the compositor said no,
+/// and we must not bypass that decision. Timeouts and transient failures may fall back.
+fn should_fallback_to_spectacle(error: &CaptureError) -> bool {
+    !matches!(error, CaptureError::PortalDenied)
 }
 
 /// Fallback: capture the screen using `spectacle` (KDE's screenshot tool).
@@ -154,4 +169,20 @@ async fn grab(token_path: &Path) -> Result<RawFrame, CaptureError> {
     let _ = session.close().await;
     tracing::debug!(width, height, node_id, "took one frame from the screen cast portal");
     Ok(raw)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn portal_denial_is_not_worked_around_with_spectacle() {
+        assert!(!should_fallback_to_spectacle(&CaptureError::PortalDenied));
+    }
+
+    #[test]
+    fn transient_errors_do_fall_back_to_spectacle() {
+        assert!(should_fallback_to_spectacle(&CaptureError::TimedOut));
+        assert!(should_fallback_to_spectacle(&CaptureError::System("boom".into())));
+    }
 }
