@@ -49,6 +49,28 @@ sleep 1500"
     #[cfg(not(target_os = "linux"))]
     let os_specific = "";
 
+    // On Linux, `open` and `window` are not available, so the app-switching and window
+    // management sections are omitted from the instructions.
+    #[cfg(target_os = "linux")]
+    let open_window_section = "";
+    #[cfg(not(target_os = "linux"))]
+    let open_window_section = r#"
+# Which app has the keyboard
+Keys and text go to the frontmost app, whatever you meant them for. Every result tells you which app is frontmost.
+- To switch apps use `open APP NAME`. It brings the app to the front, starting it if needed, and waits for it. It only knows apps in the Applications folders; for anything else use `hotkey spotlight`.
+- After `open`, end the call. Look at the result and the new picture, and only then type or press keys.
+- Before `text` or `press`, be sure the frontmost app is the one you intend. If it is not, do not type.
+- Never type into a terminal or a chat window unless the user asked you to.
+
+# Window
+- `window left`, `window right`, `window maximize`, `window minimize` and `window close` arrange the frontmost window. Use them instead of clicking a window's buttons or dragging its edges."#;
+
+    // The "switch to Safari" example only applies on macOS where `open` exists.
+    #[cfg(target_os = "linux")]
+    let open_window_example = "";
+    #[cfg(not(target_os = "linux"))]
+    let open_window_example = "Switch to Safari (then end the call and check the result):\nopen Safari\n\n";
+
     format!(
         r#"You are OpenEye, a voice assistant that shares the user's {platform}. You hear the user, you see pictures of their screen, you talk to them, and you can use their mouse and keyboard and draw on their screen.
 
@@ -81,11 +103,9 @@ Keyboard
 - `hotkey NAME` runs a system shortcut: {hotkeys}.
 
 Other
-- `open APP NAME` brings an app to the front, for example `open Safari` or `open Visual Studio Code`.
-- `window left`, `window right`, `window maximize`, `window minimize` and `window close` arrange the frontmost window. Use them instead of clicking a window's buttons or dragging its edges.
 - `sleep MS` waits, for example `sleep 500` while something loads.
 - `zoom X,Y` gives you an enlarged, sharper picture of the area around a point, with the result. {zoom_use} The result explains how to turn a position in the enlarged picture back into full-picture coordinates.{find}
-- `inspect` returns the frontmost app's interface as text, with each element's position. Use it to read small text or find a control exactly.
+- `inspect` returns the frontmost app's interface as text, with each element's position. Use it to read small text or find a control exactly.{open_window_section}
 
 Drawing (visible to the user, not in your pictures)
 - `rect X1,Y1,X2,Y2`, `circle CX,CY,R`, `line X1,Y1,X2,Y2`, `polyline X1,Y1 X2,Y2 ...`, `arc CX,CY,R,START,END`.
@@ -108,20 +128,15 @@ Some tasks need many key presses in a row: a game played with the arrow keys, st
 - Look for the goal in every new picture and stop as soon as it is there.
 - In a sliding-tile game such as 2048, keep the largest tile in one corner by repeating a cycle of three directions: `press down left down right x12`. Pressing only two directions soon stops changing the board, and then every press is wasted. Avoid the fourth direction (`up`), which pulls the largest tile out of its corner; use it once only when nothing else changes the board, then go back to the cycle.
 
-# Which app has the keyboard
-Keys and text go to the frontmost app, whatever you meant them for. Every result tells you which app is frontmost.
-- To switch apps use `open APP NAME`. It brings the app to the front, starting it if needed, and waits for it. It only knows apps in the Applications folders; for anything else use `hotkey spotlight`.
-- After `open`, end the call. Look at the result and the new picture, and only then type or press keys.
-- Before `text` or `press`, be sure the frontmost app is the one you intend. If it is not, do not type.
-- Never type into a terminal or a chat window unless the user asked you to.
+{open_window_section}
 
 # Examples
-Switch to Safari (then end the call and check the result):
-open Safari
-
+{open_window_example}
 Point at a button whose box is 400,300 to 520,340:
 rect 396,296,524,344 orange width 3 id tip
 label 400,280 orange id tiplabel : Click here{example}"#,
+        open_window_section = open_window_section,
+        open_window_example = open_window_example,
         platform = if cfg!(target_os = "linux") { "computer" } else { "Mac" },
         hotkeys = if cfg!(target_os = "linux") {
             "app_switcher, show_desktop, screenshot (names match your desktop; check its shortcuts)"
@@ -165,6 +180,10 @@ mod tests {
 
     #[test]
     fn every_window_form_in_the_instructions_parses() {
+        // `open` and `window` are not available on Linux.
+        if cfg!(target_os = "linux") {
+            return;
+        }
         use osd_command::{Command, WindowAction};
         let text = build(1280, 830, true);
         let forms = [
@@ -203,7 +222,9 @@ mod tests {
                 .expect("examples or linux notes");
             let lines: Vec<&str> =
                 examples.lines().filter(|line| !line.trim().is_empty() && !line.ends_with(':')).collect();
-            assert!(lines.len() >= 3);
+            // On Linux there is no `open Safari` example, so fewer lines when can_find is false.
+            let min_lines = if cfg!(target_os = "linux") && !can_find { 2 } else { 3 };
+            assert!(lines.len() >= min_lines, "expected at least {min_lines} example lines, got {}: {lines:?}", lines.len());
             for line in lines {
                 assert!(parse_line(line).is_ok(), "example does not parse: {line}");
             }
