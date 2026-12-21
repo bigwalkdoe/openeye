@@ -37,6 +37,9 @@ pub struct ScreenCapturer {
     restore_token_path: PathBuf,
     size: Mutex<Option<(u32, u32)>>,
     points_per_pixel: Mutex<f64>,
+    /// One async runtime, created once and reused for every portal capture,
+    /// instead of a new runtime per frame.
+    runtime: tokio::runtime::Runtime,
 }
 
 impl ScreenCapturer {
@@ -45,13 +48,16 @@ impl ScreenCapturer {
     /// The portal is asked on the first picture and the restore token is kept
     /// under the state directory, so later pictures ask less.
     pub fn new(max_width: u32, is_hidden: HiddenApp) -> Result<Self, CaptureError> {
-        let _ = is_hidden;
+        let runtime = tokio::runtime::Runtime::new().map_err(|error| {
+            CaptureError::System(format!("could not start the async runtime: {error}"))
+        })?;
         Ok(Self {
             max_width: max_width.max(MIN_PICTURE_WIDTH),
             is_hidden,
             restore_token_path: restore_token_path(),
             size: Mutex::new(None),
             points_per_pixel: Mutex::new(1.0),
+            runtime,
         })
     }
 
@@ -84,7 +90,7 @@ impl ScreenCapturer {
     }
 
     fn capture_inner(&self, region: Option<Region>) -> Result<Frame, CaptureError> {
-        let raw = portal::grab_frame(&self.restore_token_path)?;
+        let raw = portal::grab_frame(&self.runtime, &self.restore_token_path)?;
         let rgba = raw.format.to_rgba(raw.width, raw.height, raw.stride, &raw.data)?;
         tracing::debug!(
             width = raw.width,
