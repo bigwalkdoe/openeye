@@ -53,6 +53,7 @@ fn save_restore_token(token: &str) -> Result<(), InputError> {
     std::fs::OpenOptions::new()
         .write(true)
         .create(true)
+        .truncate(true)
         .mode(0o600)
         .open(&path)
         .map_err(|error| {
@@ -108,10 +109,8 @@ impl LinuxEventSink {
     /// Creates the sink, connected lazily on first use. The async runtime is created once
     /// here and reused for every portal call, instead of a new runtime per event.
     pub fn new(pointer: ScreenPoint) -> Result<Self, InputError> {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(|error| {
+        let runtime =
+            tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|error| {
                 InputError::EventCreation(Box::leak(
                     format!("could not start the async runtime: {error}").into_boxed_str(),
                 ))
@@ -132,7 +131,7 @@ impl LinuxEventSink {
         if self.started {
             return Ok(());
         }
-        let runtime = self.runtime.as_ref().unwrap();
+        let runtime = self.runtime.as_ref().expect("the async runtime is always set in new()");
         runtime.block_on(async {
             let desktop = RemoteDesktop::new().await.map_err(|error| {
                 InputError::EventCreation(Box::leak(
@@ -185,9 +184,7 @@ impl LinuxEventSink {
     /// Returns the async runtime created once in `ensure_started`, or an error
     /// if the portal has not been started yet.
     fn runtime(&self) -> Result<&tokio::runtime::Runtime, InputError> {
-        self.runtime.as_ref().ok_or(InputError::EventCreation(
-            "the portal runtime is not ready",
-        ))
+        self.runtime.as_ref().ok_or(InputError::EventCreation("the portal runtime is not ready"))
     }
 }
 

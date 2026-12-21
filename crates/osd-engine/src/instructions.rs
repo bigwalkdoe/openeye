@@ -224,7 +224,11 @@ mod tests {
                 examples.lines().filter(|line| !line.trim().is_empty() && !line.ends_with(':')).collect();
             // On Linux there is no `open Safari` example, so fewer lines when can_find is false.
             let min_lines = if cfg!(target_os = "linux") && !can_find { 2 } else { 3 };
-            assert!(lines.len() >= min_lines, "expected at least {min_lines} example lines, got {}: {lines:?}", lines.len());
+            assert!(
+                lines.len() >= min_lines,
+                "expected at least {min_lines} example lines, got {}: {lines:?}",
+                lines.len()
+            );
             for line in lines {
                 assert!(parse_line(line).is_ok(), "example does not parse: {line}");
             }

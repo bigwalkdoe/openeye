@@ -218,8 +218,10 @@ mod tests {
         assert!(first.starts_with(std::env::temp_dir()));
         assert!(second.starts_with(std::env::temp_dir()));
         assert_ne!(first, second, "two calls must not collide");
-        assert!(first.file_name().unwrap().to_string_lossy().starts_with("osd-spectacle-"));
-        assert!(first.extension().unwrap().to_string_lossy() == "jpg");
+        assert!(
+            first.file_name().expect("temp file has a name").to_string_lossy().starts_with("osd-spectacle-")
+        );
+        assert!(first.extension().expect("temp file has an extension").to_string_lossy() == "jpg");
     }
 
     #[test]
