@@ -33,6 +33,7 @@ const PORTAL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 /// # Errors
 /// Returns an error when the portal cannot be reached, the session is refused,
 /// no monitor stream is offered, or the frame cannot be read.
+#[allow(dead_code)]
 pub fn grab_frame(runtime: &tokio::runtime::Runtime, token_path: &Path) -> Result<RawFrame, CaptureError> {
     let portal_result = runtime.block_on(async {
         match tokio::time::timeout(PORTAL_TIMEOUT, grab(token_path)).await {
@@ -54,6 +55,7 @@ pub fn grab_frame(runtime: &tokio::runtime::Runtime, token_path: &Path) -> Resul
 ///
 /// An explicit `PortalDenied` is respected: the person or the compositor said no,
 /// and we must not bypass that decision. Timeouts and transient failures may fall back.
+#[allow(dead_code)]
 fn should_fallback_to_spectacle(error: &CaptureError) -> bool {
     !matches!(error, CaptureError::PortalDenied)
 }
@@ -72,7 +74,7 @@ impl Drop for Remover {
 /// Writes a full-screen JPEG to a private temp file, decodes it, and returns the
 /// RGBA pixels. This works without any portal dialog. The temp file is always
 /// removed, even when decoding fails.
-fn spectacle_capture() -> Result<RawFrame, CaptureError> {
+pub(crate) fn spectacle_capture() -> Result<RawFrame, CaptureError> {
     let path = private_spectacle_path();
     // `spectacle` stays running after capturing, so wrap it in `timeout` so
     // `output()` returns once the picture has been written.
@@ -121,6 +123,7 @@ fn private_spectacle_path() -> PathBuf {
 ///
 /// The restore token is saved, so the next call asks for the same monitor with
 /// fewer questions.
+#[allow(dead_code)]
 async fn grab(token_path: &Path) -> Result<RawFrame, CaptureError> {
     let screencast = Screencast::new()
         .await
