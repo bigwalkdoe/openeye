@@ -43,14 +43,10 @@ pub fn grab_frame(token_path: &Path) -> Result<RawFrame, CaptureError> {
     });
     match portal_result {
         Ok(frame) => return Ok(frame),
-        Err(CaptureError::PortalDenied) => {
-            // An explicit denial must not be worked around by falling back to
-            // spectacle: the person (or the compositor) said no, and we respect it.
-            return Err(CaptureError::PortalDenied);
-        }
-        Err(_) => {
+        Err(error) if should_fallback_to_spectacle(&error) => {
             tracing::debug!("portal capture failed, falling back to spectacle");
         }
+        Err(error) => return Err(error),
     }
     spectacle_capture()
 }
