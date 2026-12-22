@@ -16,6 +16,7 @@ mod key_store;
 mod live;
 #[cfg(target_os = "linux")]
 mod live_linux;
+mod live_shared;
 #[cfg(target_os = "macos")]
 mod runner;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
