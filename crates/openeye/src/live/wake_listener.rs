@@ -5,7 +5,7 @@
 //! the name is heard, the words said just before it go to the model as text, then the audio
 //! from the name on, then the live microphone, until it sleeps again.
 
-use super::{Shared, Signal, Work};
+use crate::live_shared::{Shared, Signal, Work};
 use crate::session_log;
 use osd_audio::speech::{self, LocalSpeech, STANDARD_LANGUAGE};
 use osd_audio::{AudioRing, HeardWord, Playback, SpeechAccess, SpeechEvent};
