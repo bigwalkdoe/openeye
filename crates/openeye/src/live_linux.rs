@@ -26,7 +26,7 @@ use osd_engine::locate::LocateClient;
 use osd_engine::protocol::SessionSettings;
 use osd_engine::realtime::{ApiKey, RealtimeConfig};
 use osd_engine::{EngineInput, SAMPLE_RATE, instructions};
-use osd_input::linux::{LinuxEventSink, UinputEventSink};
+use osd_input::linux::{LinuxEventSink, UinputEventSink, monitor_physical_input};
 use osd_input::{EventSink, Executor, ExecutorConfig, InputError, MouseAction, PictureGeometry, ScreenPoint};
 use osd_overlay::install;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -262,6 +262,25 @@ pub fn run_with_key(options: StartOptions, api_key: ApiKey) -> anyhow::Result<()
         cancel,
     });
     let (signals, signal_queue) = mpsc::channel();
+
+    // Watches the person's own key presses without grabbing anything, so a takeover
+    // ends a running batch. Held until the app exits: the watcher stops when dropped.
+    let _key_monitor = monitor_physical_input({
+        let shared = Arc::clone(&shared);
+        move || {
+            shared.has_person_typed.store(true, Ordering::SeqCst);
+            if shared.is_executing.load(Ordering::SeqCst) {
+                shared.cancel.store(true, Ordering::SeqCst);
+            }
+        }
+    });
+    if _key_monitor.is_none() {
+        session_log::record("error", "the physical input monitor could not start");
+        tracing::warn!(
+            "the physical input monitor could not start (no readable keyboard in /dev/input); \
+             typing will not end a running batch"
+        );
+    }
 
     let is_ready = Arc::new(AtomicBool::new(false));
     // The streams stop when dropped, so they are held until the app exits.
