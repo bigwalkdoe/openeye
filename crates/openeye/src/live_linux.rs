@@ -277,8 +277,8 @@ pub fn run_with_key(options: StartOptions, api_key: ApiKey) -> anyhow::Result<()
     if _key_monitor.is_none() {
         session_log::record("error", "the physical input monitor could not start");
         tracing::warn!(
-            "the physical input monitor could not start (no readable keyboard in /dev/input); \
-             typing will not end a running batch"
+            "the physical input monitor could not start (no readable device in /dev/input; \
+             the input group is needed); typing will not end a running batch"
         );
     }
 

@@ -4,18 +4,24 @@
 //! event still reaches the compositor and the applications, so the portal and
 //! uinput backends keep working. Only devices that look like real hardware are
 //! watched, so events the assistant injects are never mistaken for the person.
+//! The devices are rescanned periodically, so a keyboard plugged in during the
+//! session is watched too.
 //!
 //! Reading `/dev/input/event*` needs membership of the `input` group (or root).
-//! When no device can be read, [`monitor_physical_input`] returns `None` and the
-//! session runs without a takeover monitor, as documented in SECURITY.md.
+//! When no device can be read at all, [`monitor_physical_input`] returns `None`
+//! and the session runs without a takeover monitor, as documented in SECURITY.md.
 
 use evdev::{Device, EventSummary, KeyCode};
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// How long to wait before looking again when no event is pending.
 const POLL: Duration = Duration::from_millis(50);
+/// How often to look for devices that appeared or went away.
+const RESCAN: Duration = Duration::from_secs(2);
 
 /// A running watcher of the person's key presses. The watching threads stop when
 /// it is dropped.
@@ -46,13 +52,41 @@ fn is_watched(name: &str, physical_path: Option<&str>, is_keyboard: bool) -> boo
 }
 
 /// Watches the person's own keyboards and calls `on_press` for each key press, on
-/// the watching thread. Returns `None` when no keyboard could be read, which
+/// the watching thread. Keyboards plugged in later are picked up by a periodic
+/// rescan. Returns `None` when no input device could be read at all, which
 /// happens without membership of the `input` group.
 pub fn monitor_physical_input(on_press: impl Fn() + Send + Sync + 'static) -> Option<PhysicalInputMonitor> {
     let on_press = Arc::new(on_press);
     let stop = Arc::new(AtomicBool::new(false));
-    let mut watched = 0_u32;
-    for (_, device) in evdev::enumerate() {
+    let watched: Arc<Mutex<HashSet<PathBuf>>> = Arc::new(Mutex::new(HashSet::new()));
+    // A session with no `/dev/input` access is not going to gain it later, so the
+    // caller is told once, at the start, and no rescan thread is kept.
+    if !scan(&stop, &watched, &on_press) {
+        return None;
+    }
+    let scanner_stop = Arc::clone(&stop);
+    std::thread::spawn(move || {
+        while !scanner_stop.load(Ordering::SeqCst) {
+            std::thread::sleep(RESCAN);
+            if scanner_stop.load(Ordering::SeqCst) {
+                return;
+            }
+            scan(&scanner_stop, &watched, &on_press);
+        }
+    });
+    Some(PhysicalInputMonitor { stop })
+}
+
+/// Starts watching every matching device not watched already. Returns whether
+/// any input device could be opened, which tells a permission problem apart.
+fn scan(
+    stop: &Arc<AtomicBool>,
+    watched: &Arc<Mutex<HashSet<PathBuf>>>,
+    on_press: &Arc<impl Fn() + Send + Sync + 'static>,
+) -> bool {
+    let mut opened_any = false;
+    for (path, device) in evdev::enumerate() {
+        opened_any = true;
         let name = device.name().unwrap_or_default().to_owned();
         // A keyboard has the letter keys; a pointer alone is left to the
         // pointer-drift checks of the executor.
@@ -60,18 +94,26 @@ pub fn monitor_physical_input(on_press: impl Fn() + Send + Sync + 'static) -> Op
         if !is_watched(&name, device.physical_path(), is_keyboard) {
             continue;
         }
+        {
+            let mut watched = watched.lock().expect("the watched-device lock is poisoned");
+            if !watched.insert(path.clone()) {
+                continue;
+            }
+        }
         if device.set_nonblocking(true).is_err() {
+            watched.lock().expect("the watched-device lock is poisoned").remove(&path);
             continue;
         }
-        watched += 1;
-        let stop = Arc::clone(&stop);
-        let on_press = Arc::clone(&on_press);
-        std::thread::spawn(move || watch(device, &stop, on_press.as_ref()));
+        let stop = Arc::clone(stop);
+        let on_press = Arc::clone(on_press);
+        let watched_thread = Arc::clone(watched);
+        std::thread::spawn(move || {
+            watch(device, &stop, on_press.as_ref());
+            // Gone, or the monitor stopped: a rescan may pick the path up again.
+            watched_thread.lock().expect("the watched-device lock is poisoned").remove(&path);
+        });
     }
-    if watched == 0 {
-        return None;
-    }
-    Some(PhysicalInputMonitor { stop })
+    opened_any
 }
 
 /// Reads one device until the monitor is dropped or the device goes away.

@@ -73,8 +73,8 @@ session running unattended, and do not run one while sensitive material is visib
   key press between commands may land before it is caught. Devices are only watched when
   they look like real hardware (a physical path and letter keys), so the assistant's own
   injected input is never mistaken for the person; keyboards plugged in mid-session are
-  not watched. Run sessions in a controlled environment and stop the session if you need
-  to take over.
+  picked up by a periodic rescan. Run sessions in a controlled environment and stop the
+  session if you need to take over.
 
 ## Reporting a vulnerability
 
