@@ -45,11 +45,12 @@ jobs:
       - name: Install system libraries
         # The gtk4-layer-shell-sys crate needs libgtk4-layer-shell-dev (pkg-config name
         # gtk4-layer-shell-0); libgtk-layer-shell-dev is the GTK3 library.
+        # libspa-sys uses bindgen at build time, which needs clang.
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libgtk-4-dev libgtk4-layer-shell-dev libpipewire-0.3-dev libxkbcommon-dev libasound2-dev \
-            pkg-config
+            pkg-config clang
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
       - name: Format
