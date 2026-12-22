@@ -41,9 +41,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::live_shared::{
-    MAX_PLAYBACK_WAIT, MAX_REFUSALS, SETTLE, SETTLE_POLL, WORDS_TIMEOUT,
-    ExecutingGuard, Locator, Shared, Signal, Work, cursor_target, lock, print_line, release,
-    spawn_cursor_mood, spawn_screen_watch,
+    ExecutingGuard, Locator, MAX_PLAYBACK_WAIT, MAX_REFUSALS, SETTLE, SETTLE_POLL, Shared, Signal,
+    WORDS_TIMEOUT, Work, cursor_target, lock, print_line, release, spawn_cursor_mood, spawn_screen_watch,
 };
 
 /// Runs a live session until the connection ends or the process is interrupted.
@@ -414,12 +413,7 @@ fn start_key_monitor(
     }
 }
 
-
-
 use crate::live_shared::spawn_network as spawn_network_shared;
-
-
-
 
 /// The name of the frontmost app when it is one that holds secrets.
 fn protected_frontmost_app() -> Option<String> {
@@ -738,12 +732,6 @@ impl Conductor {
         let _ = self.work.send(work);
     }
 }
-
-
-
-
-
-
 
 /// Executes commands and takes pictures, one thing at a time.
 struct Worker {
@@ -1322,6 +1310,3 @@ impl Worker {
         Ok(())
     }
 }
-
-
-

@@ -186,7 +186,6 @@ pub fn lock<S: EventSink>(executor: &Arc<Mutex<Executor<S>>>) -> MutexGuard<'_, 
     executor.lock().expect("the executor lock is poisoned")
 }
 
-
 pub fn print_line(speaker: &str, text: &str) {
     // Text from the service goes to a terminal; control characters could drive it.
     let text: String = text.chars().filter(|character| !character.is_control()).collect();
@@ -278,8 +277,12 @@ pub fn spawn_network<S>(
                     tracing::info!("session ended");
                     stop(None);
                 }
-                Ok(osd_engine::realtime::SessionEnd::TimeLimit) => "the session reached its time limit".to_owned(),
-                Ok(osd_engine::realtime::SessionEnd::ServerClosed) => "the service closed the connection".to_owned(),
+                Ok(osd_engine::realtime::SessionEnd::TimeLimit) => {
+                    "the session reached its time limit".to_owned()
+                }
+                Ok(osd_engine::realtime::SessionEnd::ServerClosed) => {
+                    "the service closed the connection".to_owned()
+                }
                 // A service message can quote part of a refused key.
                 Err(error) => batch::without_key(&error.to_string()),
             };

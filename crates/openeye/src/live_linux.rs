@@ -90,16 +90,13 @@ impl EventSink for SessionSink {
 /// The shared executor, for the Linux input sinks.
 type SharedExecutor = Arc<Mutex<Executor<SessionSink>>>;
 
-
-
 /// Set once the process is exiting on a signal. Nothing may clear the executor's cancel flag
 /// after this.
 static IS_SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 
 use crate::live_shared::{
-    MAX_PLAYBACK_WAIT, MAX_REFUSALS, SETTLE, SETTLE_POLL, WORDS_TIMEOUT,
-    ExecutingGuard, Locator, Shared, Signal, Work, cursor_target, lock, print_line, release,
-    spawn_cursor_mood, spawn_screen_watch,
+    ExecutingGuard, Locator, MAX_PLAYBACK_WAIT, MAX_REFUSALS, SETTLE, SETTLE_POLL, Shared, Signal,
+    WORDS_TIMEOUT, Work, cursor_target, lock, print_line, release, spawn_cursor_mood, spawn_screen_watch,
 };
 
 /// Runs a live session until the connection ends or the process is interrupted.
@@ -349,12 +346,7 @@ fn start_audio(
     Ok(audio)
 }
 
-
-
 use crate::live_shared::spawn_network as spawn_network_shared;
-
-
-
 
 /// Exit status used when the process is interrupted by a signal, following shell convention.
 const INTERRUPTED_EXIT_CODE: i32 = 130;
@@ -696,10 +688,6 @@ impl Conductor {
         let _ = self.work.send(work);
     }
 }
-
-
-
-
 
 /// Executes commands and takes pictures, one thing at a time.
 struct Worker {
@@ -1236,9 +1224,6 @@ impl Worker {
         Ok(())
     }
 }
-
-
-
 
 /// Returns true when the session is running under a Wayland compositor.
 ///
