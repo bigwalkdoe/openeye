@@ -58,12 +58,14 @@ session running unattended, and do not run one while sensitive material is visib
   download against the checksum published beside it, which guards against a damaged
   download, not against a compromised release. macOS asks for the permissions and for
   keychain access again after each update, because the signature changes.
-- On Linux (Wayland), the protected-app guard cannot yet be enforced: a PipeWire screencast
+- On Linux (Wayland), the protected-app guard cannot be enforced: a PipeWire screencast
   stream cannot exclude windows, so a password manager or system password prompt that is
-  visible may appear in pictures. On Linux every risky action (`open`, `window`, `find`, aimed
-  clicks, `text`, `press`) is therefore refused outright rather than silently allowed. The app
-  hides its overlay around each capture instead, which limits but does not eliminate the risk.
-  This gap is accepted for v1.
+  visible may appear in pictures. The app warns about this at session start (check the
+  log for the Wayland warning). Every risky action (`open`, `window`, `find`, aimed
+  clicks, `text`, `press`) is refused outright rather than silently allowed, and the app
+  hides its overlay around each capture. This limits but does not eliminate the risk:
+  close sensitive apps before starting a session, or run on X11 where protected-app
+  detection is available. This gap is accepted for v1.
 
 ## Reporting a vulnerability
 

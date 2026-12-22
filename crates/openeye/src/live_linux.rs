@@ -217,6 +217,17 @@ pub fn run_with_key(options: StartOptions, api_key: ApiKey) -> anyhow::Result<()
         anyhow::bail!("--say starts a request at once, so it cannot be used with --wake-word");
     }
 
+    // On Wayland the protected-app guard cannot be enforced: a PipeWire screencast
+    // stream cannot exclude windows, so a password manager or system password prompt
+    // that is visible may appear in pictures. Warn the person once at session start.
+    if is_running_on_wayland() {
+        tracing::warn!(
+            "running on Wayland: protected-app detection is unavailable, so a password \
+             manager or system password prompt that is visible may appear in pictures. \
+             Close sensitive apps before starting a session."
+        );
+    }
+
     // Linux has no display configuration to read, so the picture is `picture_width`
     // pixels wide and 16:9 tall; the first capture reports the real size.
     let width = options.picture_width;
@@ -1493,6 +1504,17 @@ fn cursor_target(command: &Command) -> Option<Point> {
     }
 }
 
+/// Returns true when the session is running under a Wayland compositor.
+///
+/// Detected from the `XDG_SESSION_TYPE` environment variable (set by most display
+/// managers) and the presence of `WAYLAND_DISPLAY`. Neither check is perfect — a
+/// nested X11 session inside Wayland could report either way — but together they
+/// catch the common case well enough to warn the person once at session start.
+fn is_running_on_wayland() -> bool {
+    std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v == "wayland")
+        || std::env::var_os("WAYLAND_DISPLAY").is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1506,5 +1528,11 @@ mod tests {
             refuse_protected_app().expect_err("refuse_protected_app must always fail on Linux"),
             "protected-app detection is unavailable on Linux; risky actions are refused"
         );
+    }
+
+    #[test]
+    fn is_running_on_wayland_runs_without_panic() {
+        // Reads only environment variables; never mutates global state.
+        let _ = is_running_on_wayland();
     }
 }
