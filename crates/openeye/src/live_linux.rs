@@ -13,6 +13,7 @@
 
 use crate::InputBackend;
 use crate::StartOptions;
+use crate::batch::CallLog;
 use crate::live_shared::{
     Capture, Conductor, HiddenApp, SessionHooks, Shared, Worker, lock, spawn_cursor_mood, spawn_network,
     spawn_screen_watch,
@@ -130,10 +131,34 @@ impl SessionHooks for LinuxHooks {
     fn refuse_protected_app() -> Result<(), String> {
         Err("protected-app detection is unavailable on Linux; risky actions are refused".to_owned())
     }
-    fn handle_open(_command: &Command) -> Result<(), String> {
+    fn refuse_unsupported(command: &Command) -> Result<(), String> {
+        if matches!(command, Command::Open(_) | Command::Window(_) | Command::Inspect) {
+            // Opening apps and arranging windows needs the frontmost app; inspect needs
+            // one that can be outlined.
+            return Err("opening apps, arranging windows and inspect are not available on Linux".to_owned());
+        }
+        if matches!(command, Command::Text(_)) {
+            // Typing is a risky write action: we cannot verify the frontmost app is not
+            // one that holds secrets, so refuse it.
+            return Err("typing is refused on Linux: protected-app detection is unavailable".to_owned());
+        }
+        Ok(())
+    }
+    fn handle_open(
+        _command: &Command,
+        _turn: u64,
+        _shared: &Arc<Shared>,
+        _log: &mut CallLog,
+    ) -> Result<(), String> {
         Err("opening apps is not available on Linux".to_owned())
     }
-    fn handle_window_inspect(_command: &Command, _geometry: &PictureGeometry) -> Result<(), String> {
+    fn handle_window_inspect(
+        _command: &Command,
+        _geometry: &PictureGeometry,
+        _turn: u64,
+        _shared: &Arc<Shared>,
+        _log: &mut CallLog,
+    ) -> Result<(), String> {
         Err("opening apps, arranging windows and inspect are not available on Linux".to_owned())
     }
 }

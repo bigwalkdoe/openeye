@@ -13,7 +13,7 @@ use crate::batch::{self, CallLog};
 use crate::gate;
 use crate::session_log;
 use osd_audio::Playback;
-use osd_capture::{self, CaptureError, ChangeDetector, Frame, Region};
+use osd_capture::{self, CaptureError, ChangeDetector, Frame, Region, SettleRule, Settler};
 use osd_command::{AimedAction, Command, KeyChord, MoveTarget, Point, parse_line};
 use osd_engine::locate::{LocateClient, MAX_TARGETS};
 use osd_engine::realtime::{RealtimeConfig, SessionEnd};
@@ -31,6 +31,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 /// Time for the screen to settle after earlier lines of a call, before a lookup.
 pub const SETTLE: Duration = Duration::from_millis(350);
+/// Time between two looks at the screen while waiting for it to stop changing.
+pub const SETTLE_POLL: Duration = Duration::from_millis(60);
 /// A connection that lasted at least this long counts as having worked; one that ended
 /// sooner counts as a failed attempt.
 pub const HEALTHY_CONNECTION: Duration = Duration::from_secs(30);
@@ -130,7 +132,10 @@ impl Shared {
 
 /// Takes pictures of the primary display. Implemented per platform because the
 /// capturer type differs (macOS ScreenCaptureKit vs Linux PipeWire/portal).
-pub trait Capture: Send + 'static {
+///
+/// The capturer is created and used on the worker thread and never moved between
+/// threads, so it need not be `Send` (macOS's is not).
+pub trait Capture: 'static {
     /// Prepares capture scaled to at most `max_width` pixels wide.
     fn new(max_width: u32, is_hidden: HiddenApp) -> Result<Self, CaptureError>
     where
@@ -149,16 +154,23 @@ pub trait SessionHooks {
     fn exit_on_failure(reason: &str) -> !;
     /// Refuse risky actions when a protected app is frontmost (or unknown on Linux).
     fn refuse_protected_app() -> Result<(), String>;
-    /// Whether a protected app is frontmost; its windows must never be captured.
-    fn protected_app_frontmost() -> bool {
-        false
+    /// The frontmost app's name when it is one that holds secrets; its windows must
+    /// never be captured.
+    fn protected_frontmost_app() -> Option<String> {
+        None
     }
     /// Frontmost app name for reporting, when available.
     fn frontmost_app_name() -> Option<String> {
         None
     }
     /// Ends the session if the main display changed since the session was set up.
-    fn exit_if_display_changed() {}
+    /// `geometry` is the session's expected display geometry; `executor` lets the
+    /// platform lift held input before exiting.
+    fn exit_if_display_changed<S: EventSink>(
+        _geometry: &PictureGeometry,
+        _executor: &Arc<Mutex<Executor<S>>>,
+    ) {
+    }
     /// Refuses a command that would touch a protected window visible behind/beside the
     /// frontmost app. No-op on platforms without per-window detection.
     fn refuse_protected_window<S: EventSink>(
@@ -174,12 +186,38 @@ pub trait SessionHooks {
     fn should_refuse_protected_app_before(_command: &Command) -> bool {
         false
     }
+    /// Whether a protected app must be refused again after a lookup: one can come to the
+    /// front while it runs. macOS checks; Linux has no detection (risky actions are
+    /// already refused).
+    fn should_refuse_protected_app_after_lookup() -> bool {
+        false
+    }
+    /// Refuses a command the platform cannot carry out safely (for example typing on
+    /// Linux, where the frontmost app cannot be checked). Called before any command runs.
+    fn refuse_unsupported(_command: &Command) -> Result<(), String> {
+        Ok(())
+    }
     /// Handles `open <app>`: macOS opens it; Linux refuses it.
-    fn handle_open(_command: &Command) -> Result<(), String> {
+    /// `turn`, `shared`, and `log` are passed so the platform can check staleness,
+    /// person-typed, and add notes before opening.
+    fn handle_open(
+        _command: &Command,
+        _turn: u64,
+        _shared: &Arc<Shared>,
+        _log: &mut CallLog,
+    ) -> Result<(), String> {
         Err("opening apps is not available on this platform".to_owned())
     }
     /// Handles `window` / `inspect`: macOS arranges/inspects; Linux refuses them.
-    fn handle_window_inspect(_command: &Command, _geometry: &PictureGeometry) -> Result<(), String> {
+    /// `turn`, `shared`, and `log` are passed so the platform can check staleness,
+    /// person-typed, and add notes before arranging/inspecting.
+    fn handle_window_inspect(
+        _command: &Command,
+        _geometry: &PictureGeometry,
+        _turn: u64,
+        _shared: &Arc<Shared>,
+        _log: &mut CallLog,
+    ) -> Result<(), String> {
         Err("opening apps, arranging windows and inspect are not available on this platform".to_owned())
     }
 }
@@ -433,6 +471,24 @@ impl<S: EventSink + Send + 'static> Conductor<S> {
             is_reply_interrupted: false,
             exit_on_failure,
         }
+    }
+
+    /// The options this session was started with.
+    #[cfg(target_os = "macos")]
+    pub fn options(&self) -> &StartOptions {
+        &self.options
+    }
+
+    /// The shared executor, for the menu bar's quit path.
+    #[cfg(target_os = "macos")]
+    pub fn executor(&self) -> Arc<Mutex<Executor<S>>> {
+        Arc::clone(&self.executor)
+    }
+
+    /// The cancel flag, for the menu bar's quit path.
+    #[cfg(target_os = "macos")]
+    pub fn cancel(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.shared.cancel)
     }
 
     pub fn run(mut self, signals: mpsc::Receiver<Signal>) {
@@ -721,7 +777,8 @@ pub struct Worker<C: Capture, S: EventSink + Send + 'static, H: SessionHooks> {
     overlay: OverlayHandle,
     shared: Arc<Shared>,
     picture_width: u32,
-    _marker: PhantomData<(C, H)>,
+    // Function pointers, so the worker stays `Send` even when the capturer is not.
+    _marker: PhantomData<fn() -> (C, H)>,
 }
 
 impl<C: Capture, S: EventSink + Send + 'static, H: SessionHooks> Worker<C, S, H> {
@@ -994,6 +1051,10 @@ impl<C: Capture, S: EventSink + Send + 'static, H: SessionHooks> Worker<C, S, H>
         if batch::has_pointer_drifted(Some(pointer_before), pointer_after) {
             return Err(batch::MOUSE_MOVED.to_owned());
         }
+        // A protected app can come to the front during the lookup.
+        if H::should_refuse_protected_app_after_lookup() {
+            H::refuse_protected_app()?;
+        }
         let found = batch::aimed_points(targets, &positions)?;
         let note = osd_engine::locate::describe(targets, &positions);
         // The log keeps counts only: descriptions name what is on the screen.
@@ -1013,7 +1074,7 @@ impl<C: Capture, S: EventSink + Send + 'static, H: SessionHooks> Worker<C, S, H>
 
     /// Takes a picture of `region` (in picture pixels), enlarged to a full picture.
     pub fn capture_zoom(&self, capturer: &Option<C>, region: Region) -> Option<Frame> {
-        if self.shared.is_asleep.load(Ordering::SeqCst) || H::protected_app_frontmost() {
+        if self.shared.is_asleep.load(Ordering::SeqCst) || H::protected_frontmost_app().is_some() {
             return None;
         }
         match capturer.as_ref()?.capture_region(region) {
@@ -1031,16 +1092,37 @@ impl<C: Capture, S: EventSink + Send + 'static, H: SessionHooks> Worker<C, S, H>
     /// turn was overtaken or no picture can be taken. Waiting for the screen, and not for a
     /// fixed time, gives a quick answer on a quiet screen and a finished picture after a
     /// transition.
-    pub fn settled_picture(&self, _turn: u64, capturer: &mut Option<C>) -> Option<Frame> {
+    pub fn settled_picture(&self, turn: u64, capturer: &mut Option<C>) -> Option<Frame> {
+        let started = Instant::now();
+        let mut settler = Settler::new(SettleRule::default());
+        let mut latest: Option<Frame> = None;
+        loop {
+            if self.is_stale(turn) {
+                return None;
+            }
+            let Some(frame) = self.capture(capturer) else {
+                // One failed look must not cost the picture: an earlier one is better than none.
+                return latest;
+            };
+            if settler.observe(started.elapsed(), &frame.thumbnail) {
+                return Some(frame);
+            }
+            latest = Some(frame);
+            std::thread::sleep(SETTLE_POLL);
+        }
+    }
+
+    /// Takes a fresh picture.
+    pub fn capture(&self, capturer: &mut Option<C>) -> Option<Frame> {
         if self.shared.is_asleep.load(Ordering::SeqCst) {
             tracing::info!("no picture taken while asleep");
             return None;
         }
-        if H::protected_app_frontmost() {
-            tracing::info!("no picture taken while a protected app is frontmost");
+        if let Some(app) = H::protected_frontmost_app() {
+            tracing::info!(app, "no picture taken while a protected app is frontmost");
             return None;
         }
-        H::exit_if_display_changed();
+        H::exit_if_display_changed(&self.geometry, &self.executor);
         if capturer.is_none() {
             match C::new(self.picture_width, batch::is_hidden_from_pictures) {
                 Ok(created) => *capturer = Some(created),
@@ -1056,11 +1138,6 @@ impl<C: Capture, S: EventSink + Send + 'static, H: SessionHooks> Worker<C, S, H>
                 None
             }
         }
-    }
-
-    /// Takes a fresh picture.
-    pub fn capture(&self, capturer: &mut Option<C>) -> Option<Frame> {
-        self.settled_picture(0, capturer)
     }
 
     /// Presses a row of keys one press at a time, with everything that happens between two
@@ -1167,23 +1244,23 @@ impl<C: Capture, S: EventSink + Send + 'static, H: SessionHooks> Worker<C, S, H>
             log.request_zoom(*point);
             return Ok(());
         }
-        if self.is_stale(turn) || H::is_shutting_down().load(Ordering::SeqCst) {
-            return Err(batch::INTERRUPTED.to_owned());
-        }
-        if self.shared.has_person_typed.load(Ordering::SeqCst) {
-            return Err(batch::PERSON_TYPED.to_owned());
-        }
+        H::refuse_unsupported(command)?;
         if let Command::Open(_) = command {
-            H::handle_open(command)?;
+            H::handle_open(command, turn, &self.shared, log)?;
             return Ok(());
         }
+        // macOS refuses a protected app frontmost for everything after `open`, `open`
+        // itself being the way out of one. Linux has no protected-app detection here.
+        if H::should_refuse_protected_app_before(command) {
+            H::refuse_protected_app()?;
+        }
         if matches!(command, Command::Window(_) | Command::Inspect) {
-            H::handle_window_inspect(command, &self.geometry)?;
+            H::handle_window_inspect(command, &self.geometry, turn, &self.shared, log)?;
             return Ok(());
         }
         if let Command::Find(text) = command {
-            if H::should_refuse_protected_app_before(command) {
-                H::refuse_protected_app()?;
+            if self.is_stale(turn) || H::is_shutting_down().load(Ordering::SeqCst) {
+                return Err(batch::INTERRUPTED.to_owned());
             }
             // Alone in its call: nothing is held down or still moving while the lookup runs,
             // its result always fits, and a stray line of typed text that happens to start
@@ -1196,9 +1273,6 @@ impl<C: Capture, S: EventSink + Send + 'static, H: SessionHooks> Worker<C, S, H>
             log.add_note(&osd_engine::locate::describe(&targets, &positions));
             log.mark_found();
             return Ok(());
-        }
-        if H::should_refuse_protected_app_before(command) {
-            H::refuse_protected_app()?;
         }
         let aimed;
         let command = match command {
