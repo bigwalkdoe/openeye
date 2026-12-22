@@ -66,6 +66,10 @@ session running unattended, and do not run one while sensitive material is visib
   hides its overlay around each capture. This limits but does not eliminate the risk:
   close sensitive apps before starting a session, or run on X11 where protected-app
   detection is available. This gap is accepted for v1.
+- On Linux there is no global physical-key takeover monitor (unlike macOS). Takeover is
+  detected best-effort via the model's own typing flag and pointer-drift checks between
+  commands, so a fast physical key press between commands may land before it is caught.
+  Run sessions in a controlled environment and stop the session if you need to take over.
 
 ## Reporting a vulnerability
 
