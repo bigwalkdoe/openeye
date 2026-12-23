@@ -59,12 +59,12 @@ Real sessions, recorded on a Mac. The request is the line at the top or bottom o
 
 ## Things to say
 
-- "Open Safari and find the Rust book."
-- "Where do I change the wallpaper?" (it circles the place and tells you)
-- "Zoom in on the top right corner and read me the time."
-- "Type a reply saying I'll be ten minutes late."
-- "What does this error mean?"
-- "Stop." (or just start talking over it)
+• "Open Safari and find the Rust book."
+• "Where do I change the wallpaper?" (it circles the place and tells you)
+• "Zoom in on the top right corner and read me the time."
+• "Type a reply saying I'll be ten minutes late."
+• "What does this error mean?"
+• "Stop." (or just start talking over it)
 
 ## Install
 
@@ -209,17 +209,17 @@ backend is the default and needs no setup.
 
 While a session runs:
 
-- **Just talk.** A real request stops the assistant and gets an answer. Noise, a hum or a
+• **Just talk.** A real request stops the assistant and gets an answer. Noise, a hum or a
   "wow" only pauses it for a moment, and it carries on where it was.
-- **Press Escape twice** to stop it without speaking.
-- **Use the mouse or keyboard yourself** and the running batch of actions is abandoned.
-- **Watch the wing.** The assistant has its own cursor, shaped like the logo, with the tip
+• **Press Escape twice** to stop it without speaking.
+• **Use the mouse or keyboard yourself** and the running batch of actions is abandoned.
+• **Watch the wing.** The assistant has its own cursor, shaped like the logo, with the tip
   where it clicks. It flies to where it acts and leaves a short trail, and a ring spreads
   out when it clicks. Around it you can see what the assistant is doing: a ring closing in
   while it listens to you, a circling dot while it thinks, a sweeping arc while it looks
   for something on the screen, and waves leaving its tail while it speaks. The moment you
   speak it stops and listens.
-- **The menu-bar item** has Stop, Quit and Show Cursor. Ctrl-C in the terminal also quits.
+• **The menu-bar item** has Stop, Quit and Show Cursor. Ctrl-C in the terminal also quits.
 
 Useful `start` options: `--voice NAME`, `--model NAME`, `--picture-width PIXELS`,
 `--watch-seconds N` (how often to check for a changed screen; 0 turns it off),
@@ -303,15 +303,15 @@ Coordinates are pixels in the picture the model sees, origin at the top left.
 
 ## Safety
 
-- Commands are refused while a password manager, Keychain Access or a system password prompt
+• Commands are refused while a password manager, Keychain Access or a system password prompt
   is in front, and those apps' windows are left out of every picture.
-- Speaking, Escape twice, moving the mouse or pressing a key stops the running batch.
-- A failed command skips the rest of its batch and releases all held keys and buttons.
-- `open` only starts apps from the Applications folders, and checks the right app is in front
+• Speaking, Escape twice, moving the mouse or pressing a key stops the running batch.
+• A failed command skips the rest of its batch and releases all held keys and buttons.
+• `open` only starts apps from the Applications folders, and checks the right app is in front
   before anything is typed.
-- Text the assistant types is recorded in logs only as a length. What you say is recorded as
+• Text the assistant types is recorded in logs only as a length. What you say is recorded as
   transcribed; `--no-log` turns the session log off.
-- Your screen and microphone audio go to the model provider while a session runs.
+• Your screen and microphone audio go to the model provider while a session runs.
 
 This is **not a sandbox**: the model can click and type anywhere else on your computer, and text on
 your screen can influence it. [SECURITY.md](SECURITY.md) has the details and the known limits.
@@ -323,17 +323,17 @@ each capture instead.
 
 ## Roadmap
 
-- [x] Voice in and out, with echo cancellation and noise handling
-- [x] Mouse, keyboard, app switching, zoom
-- [x] On-screen drawing overlay
-- [x] Session log, menu-bar item, automatic session renewal
-- [x] Linux: core loop (capture, input, key store, session log, doctor)
-- [x] Linux: voice loop and drawing overlay
-- [ ] Linux: app opening, window commands, wake word and echo cancellation
-- [ ] A second model provider (Gemini Live)
-- [ ] Window commands (maximise, minimise, close)
-- [ ] Signed and notarized downloads, so nobody has to build from source
-- [ ] More languages than English
+• [x] Voice in and out, with echo cancellation and noise handling
+• [x] Mouse, keyboard, app switching, zoom
+• [x] On-screen drawing overlay
+• [x] Session log, menu-bar item, automatic session renewal
+• [x] Linux: core loop (capture, input, key store, session log, doctor)
+• [x] Linux: voice loop and drawing overlay
+• [ ] Linux: app opening, window commands, wake word and echo cancellation
+• [ ] A second model provider (Gemini Live)
+• [ ] Window commands (maximise, minimise, close)
+• [ ] Signed and notarized downloads, so nobody has to build from source
+• [ ] More languages than English
 
 ## Troubleshooting
 
