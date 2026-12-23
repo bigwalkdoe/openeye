@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "deon@example.com",
+                "Name": "OpenEye"
+            }
+        ],
+        "Category": "Miscellaneous",
+        "Description": "Reports the active window's app id to OpenEye for the protected-app guard.",
+        "Id": "openeye-frontmost",
+        "Icon": "dialog-information",
+        "License": "MIT",
+        "Name": "OpenEye Frontmost"
+    },
+    "X-Plasma-API": "javascript"
+}

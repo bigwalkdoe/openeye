@@ -3,6 +3,8 @@
 //! The model asks for this with `inspect` when a picture alone is not enough, for example to
 //! read small text or to find a control's exact position.
 
+#[cfg(target_os = "linux")]
+pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos;
 
@@ -64,6 +66,12 @@ pub enum InspectError {
     /// The app did not carry out a change to its window.
     #[error("The app did not let its window {0}.")]
     WindowRefused(&'static str),
+    /// The AT-SPI bus or the app's accessibility tree could not be read.
+    #[error("The app's interface could not be read through AT-SPI: {0}")]
+    AtSpiUnavailable(String),
+    /// The app has no window to inspect.
+    #[error("The app has no window to inspect.")]
+    NoInspectableWindow,
 }
 
 /// Where `window` puts a window inside the usable part of the screen.

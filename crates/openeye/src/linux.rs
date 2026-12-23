@@ -155,7 +155,10 @@ fn execute_command(
         return Ok(());
     }
     if matches!(command, Command::Inspect) {
-        return Err(InputError::Other("inspect is not available on Linux".into()));
+        let geometry = lock(executor).geometry();
+        let text = live_linux::inspect(geometry).map_err(InputError::Other)?;
+        print_line(&text);
+        return Ok(());
     }
     if matches!(command, Command::Open(_) | Command::Window(_)) {
         return Err(InputError::Other(

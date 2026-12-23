@@ -181,19 +181,18 @@ pub trait SessionHooks {
         Ok(())
     }
     /// Whether `refuse_protected_app` should be enforced for `command` before it runs.
-    /// macOS enforces it for every command except `open`; Linux never does here (it is
-    /// enforced in `press_row` instead).
+    /// Platforms with a frontmost guard enforce it before risky commands; macOS exempts
+    /// `open` because opening an app is the way out of a protected one.
     fn should_refuse_protected_app_before(_command: &Command) -> bool {
         false
     }
     /// Whether a protected app must be refused again after a lookup: one can come to the
-    /// front while it runs. macOS checks; Linux has no detection (risky actions are
-    /// already refused).
+    /// front while it runs. Platforms with a frontmost guard check; others do not.
     fn should_refuse_protected_app_after_lookup() -> bool {
         false
     }
-    /// Refuses a command the platform cannot carry out safely (for example typing on
-    /// Linux, where the frontmost app cannot be checked). Called before any command runs.
+    /// Refuses a command the platform cannot carry out safely, such as typing on Linux.
+    /// Called before any command runs.
     fn refuse_unsupported(_command: &Command) -> Result<(), String> {
         Ok(())
     }
@@ -208,7 +207,8 @@ pub trait SessionHooks {
     ) -> Result<(), String> {
         Err("opening apps is not available on this platform".to_owned())
     }
-    /// Handles `window` / `inspect`: macOS arranges/inspects; Linux refuses them.
+    /// Handles `window` / `inspect`: macOS arranges/inspects; Linux inspects the front
+    /// window through AT-SPI and refuses window arranging.
     /// `turn`, `shared`, and `log` are passed so the platform can check staleness,
     /// person-typed, and add notes before arranging/inspecting.
     fn handle_window_inspect(

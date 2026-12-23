@@ -141,6 +141,7 @@ const PROTECTED_APPS: &[&str] = &[
     "com.nordsec.nordpass",
     "me.proton.pass",
     "org.keepassxc.",
+    "org.kde.keepassxc",
 ];
 
 /// True when the frontmost app must not be controlled.
