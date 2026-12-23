@@ -117,8 +117,9 @@ fn exit_on_failure(reason: &str) -> ! {
     std::process::exit(1)
 }
 
-/// Platform hooks for Linux: protected-app detection is unavailable, so risky actions are
-/// refused and opening windows is not offered.
+/// Platform hooks for Linux: the KWin frontmost bridge provides the frontmost app id
+/// and protected-app detection. The bridge fails closed when it is unhealthy or has not
+/// reported a window, and the Linux hooks enforce that guard before risky commands.
 struct LinuxHooks;
 
 impl SessionHooks for LinuxHooks {
@@ -129,18 +130,26 @@ impl SessionHooks for LinuxHooks {
         exit_on_failure(reason)
     }
     fn refuse_protected_app() -> Result<(), String> {
-        Err("protected-app detection is unavailable on Linux; risky actions are refused".to_owned())
+        crate::kwin_frontmost::refuse_protected_app()
+    }
+    fn frontmost_app_name() -> Option<String> {
+        crate::kwin_frontmost::frontmost_app_name()
+    }
+    fn protected_frontmost_app() -> Option<String> {
+        crate::kwin_frontmost::protected_frontmost_app()
+    }
+    fn should_refuse_protected_app_before(_command: &Command) -> bool {
+        true
+    }
+    fn should_refuse_protected_app_after_lookup() -> bool {
+        true
     }
     fn refuse_unsupported(command: &Command) -> Result<(), String> {
-        if matches!(command, Command::Open(_) | Command::Window(_) | Command::Inspect) {
-            // Opening apps and arranging windows needs the frontmost app; inspect needs
-            // one that can be outlined.
-            return Err("opening apps, arranging windows and inspect are not available on Linux".to_owned());
+        if matches!(command, Command::Open(_) | Command::Window(_)) {
+            return Err("opening apps and arranging windows are not available on Linux".to_owned());
         }
         if matches!(command, Command::Text(_)) {
-            // Typing is a risky write action: we cannot verify the frontmost app is not
-            // one that holds secrets, so refuse it.
-            return Err("typing is refused on Linux: protected-app detection is unavailable".to_owned());
+            return Err("typing is refused on Linux; use inspect to read the front window".to_owned());
         }
         Ok(())
     }
@@ -153,13 +162,56 @@ impl SessionHooks for LinuxHooks {
         Err("opening apps is not available on Linux".to_owned())
     }
     fn handle_window_inspect(
-        _command: &Command,
-        _geometry: &PictureGeometry,
+        command: &Command,
+        geometry: &PictureGeometry,
         _turn: u64,
         _shared: &Arc<Shared>,
-        _log: &mut CallLog,
+        log: &mut CallLog,
     ) -> Result<(), String> {
-        Err("opening apps, arranging windows and inspect are not available on Linux".to_owned())
+        if matches!(command, Command::Inspect) {
+            let text = inspect(*geometry)?;
+            log.add_note(&text);
+            Ok(())
+        } else {
+            Err("arranging windows is not available on Linux".to_owned())
+        }
+    }
+}
+
+/// Reads the front window as text for the `inspect` command.
+///
+/// The KWin guard refuses protected apps and fails closed when it is not ready; AT-SPI
+/// then supplies the window and its controls. The geometry is the session's, so the frames
+/// in the text are in picture pixels.
+pub(crate) fn inspect(geometry: PictureGeometry) -> Result<String, String> {
+    crate::kwin_frontmost::refuse_protected_app().map_err(|error| error.to_string())?;
+    let app_id = crate::kwin_frontmost::frontmost_app_name().ok_or_else(|| {
+        "the KWin frontmost guard is not ready; enable the OpenEye KWin script or start a session".to_owned()
+    })?;
+    let snapshot = osd_inspect::linux::snapshot_for_app(&app_id).map_err(|error| error.to_string())?;
+    Ok(osd_inspect::render(&snapshot, to_picture(geometry), osd_inspect::RenderLimits::default()))
+}
+
+/// Converts a screen frame to picture pixels, clipped to the picture, or `None` when it
+/// lies outside it.
+fn to_picture(geometry: PictureGeometry) -> impl Fn(osd_inspect::Frame) -> Option<[i64; 4]> {
+    move |frame| {
+        let top_left = geometry.to_picture(ScreenPoint { x: frame.x, y: frame.y });
+        let bottom_right =
+            geometry.to_picture(ScreenPoint { x: frame.x + frame.width, y: frame.y + frame.height });
+        if bottom_right.x <= 0.0
+            || bottom_right.y <= 0.0
+            || top_left.x >= geometry.width
+            || top_left.y >= geometry.height
+        {
+            return None;
+        }
+        Some([
+            top_left.x.max(0.0).round() as i64,
+            top_left.y.max(0.0).round() as i64,
+            bottom_right.x.min(geometry.width).round() as i64,
+            bottom_right.y.min(geometry.height).round() as i64,
+        ])
     }
 }
 
@@ -189,14 +241,17 @@ pub fn run_with_key(options: StartOptions, api_key: ApiKey) -> anyhow::Result<()
         anyhow::bail!("--say starts a request at once, so it cannot be used with --wake-word");
     }
 
-    // On Wayland the protected-app guard cannot be enforced: a PipeWire screencast
-    // stream cannot exclude windows, so a password manager or system password prompt
-    // that is visible may appear in pictures. Warn the person once at session start.
+    // The KWin bridge reports the frontmost app id and the protected-app guard can refuse
+    // risky actions. On Wayland a PipeWire screencast stream still cannot exclude windows,
+    // so a password manager or system password prompt that is visible may appear in
+    // pictures. Warn the person once at session start.
+    crate::kwin_frontmost::start();
     if is_running_on_wayland() {
         tracing::warn!(
-            "running on Wayland: protected-app detection is unavailable, so a password \
-             manager or system password prompt that is visible may appear in pictures. \
-             Close sensitive apps before starting a session."
+            "running on Wayland: the KWin frontmost guard can refuse input when a password \
+             manager is frontmost, but a PipeWire screencast stream cannot exclude windows, \
+             so a password manager or system password prompt that is visible may appear in \
+             pictures. Close sensitive apps before starting a session."
         );
     }
 
@@ -475,12 +530,12 @@ mod tests {
 
     #[test]
     fn refuse_protected_app_fails_closed_on_linux() {
-        // Protected-app detection is unavailable on Linux, so every risky action
+        // With the KWin bridge not running or not reporting a window, risky actions
         // must be refused rather than silently allowed.
         assert!(LinuxHooks::refuse_protected_app().is_err());
         assert_eq!(
-            LinuxHooks::refuse_protected_app().expect_err("refuse_protected_app must always fail on Linux"),
-            "protected-app detection is unavailable on Linux; risky actions are refused"
+            LinuxHooks::refuse_protected_app().expect_err("refuse_protected_app must fail closed"),
+            "frontmost detection is unavailable; risky actions are refused"
         );
     }
 

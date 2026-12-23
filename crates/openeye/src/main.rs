@@ -27,6 +27,8 @@ mod setup;
 mod status_item;
 
 #[cfg(target_os = "linux")]
+mod kwin_frontmost;
+#[cfg(target_os = "linux")]
 mod linux;
 
 use clap::{Parser, Subcommand};

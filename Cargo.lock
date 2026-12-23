@@ -2869,6 +2869,7 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-foundation",
  "thiserror 2.0.21",
+ "zbus 5.19.0",
 ]
 
 [[package]]
