@@ -2,8 +2,8 @@
 //!
 //! AT-SPI is the Linux accessibility bus: every app exposes its windows and controls as a
 //! tree of objects, with names, roles, text and rectangles. This module turns that tree into
-//! the same [`Element`] outline the macOS reader uses, so [`crate::render`] and the
-//! macOS reader's renderer work unchanged.
+//! the same [`Element`] outline the other readers use, so [`crate::render`] and the
+//! renderer work unchanged.
 //!
 //! The app is chosen by its Wayland app id, which KWin reports as the frontmost app. AT-SPI
 //! does not reliably report which window is focused across toolkits, so the window is the

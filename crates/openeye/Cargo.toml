@@ -1,6 +1,6 @@
 [package]
 name = "openeye"
-description = "Voice-first computer control for macOS and Linux"
+description = "Voice-first computer control for Linux"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

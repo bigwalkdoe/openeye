@@ -1,4 +1,4 @@
-//! Shared session orchestration for macOS (`live`) and Linux (`live_linux`).
+//! Shared session orchestration for the Linux live session.
 //!
 //! Contains the platform-agnostic conductor/worker/spawn logic. Platform entry
 //! points own sink creation, permission checks, audio setup, and the run loop
@@ -125,10 +125,10 @@ impl Shared {
 }
 
 /// Takes pictures of the primary display. Implemented per platform because the
-/// capturer type differs (macOS ScreenCaptureKit vs Linux PipeWire/portal).
+/// capturer type differs by platform/backend.
 ///
 /// The capturer is created and used on the worker thread and never moved between
-/// threads, so it need not be `Send` (macOS's is not).
+/// threads, so it need not be `Send`.
 pub trait Capture: 'static {
     /// Prepares capture scaled to at most `max_width` pixels wide.
     fn new(max_width: u32, is_hidden: HiddenApp) -> Result<Self, CaptureError>
@@ -144,7 +144,7 @@ pub trait Capture: 'static {
 pub trait SessionHooks {
     /// Whether the process is shutting down.
     fn is_shutting_down() -> &'static AtomicBool;
-    /// Exit after a fatal session failure (may show UI on macOS).
+    /// Exit after a fatal session failure.
     fn exit_on_failure(reason: &str) -> !;
     /// Refuse risky actions when a protected app is frontmost (or unknown on Linux).
     fn refuse_protected_app() -> Result<(), String>;
@@ -175,7 +175,7 @@ pub trait SessionHooks {
         Ok(())
     }
     /// Whether `refuse_protected_app` should be enforced for `command` before it runs.
-    /// Platforms with a frontmost guard enforce it before risky commands; macOS exempts
+    /// Platforms with a frontmost guard enforce it before risky commands; the
     /// `open` because opening an app is the way out of a protected one.
     fn should_refuse_protected_app_before(_command: &Command) -> bool {
         false
@@ -190,7 +190,7 @@ pub trait SessionHooks {
     fn refuse_unsupported(_command: &Command) -> Result<(), String> {
         Ok(())
     }
-    /// Handles `open <app>`: macOS opens it; Linux refuses it.
+    /// Handles `open <app>` (not supported on Linux).
     /// `turn`, `shared`, and `log` are passed so the platform can check staleness,
     /// person-typed, and add notes before opening.
     fn handle_open(
@@ -201,7 +201,7 @@ pub trait SessionHooks {
     ) -> Result<(), String> {
         Err("opening apps is not available on this platform".to_owned())
     }
-    /// Handles `window` / `inspect`: macOS arranges/inspects; Linux inspects the front
+    /// Handles `window` / `inspect`: Linux inspects the front
     /// window through AT-SPI and refuses window arranging.
     /// `turn`, `shared`, and `log` are passed so the platform can check staleness,
     /// person-typed, and add notes before arranging/inspecting.
@@ -1208,7 +1208,7 @@ impl<C: Capture, S: EventSink + Send + 'static, H: SessionHooks> Worker<C, S, H>
             H::handle_open(command, turn, &self.shared, log)?;
             return Ok(());
         }
-        // macOS refuses a protected app frontmost for everything after `open`, `open`
+        // Refuse a protected app frontmost for everything after `open`, `open`
         // itself being the way out of one. Linux has no protected-app detection here.
         if H::should_refuse_protected_app_before(command) {
             H::refuse_protected_app()?;

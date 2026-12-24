@@ -129,7 +129,7 @@ impl OverlayWindow {
     /// Hidden is the default, so other apps never capture the overlay by accident.
     pub fn set_visible_in_recordings(&mut self, _is_visible: bool) {
         // On Linux layer-shell there is no per-window capture exclusion; the app hides
-        // the overlay around each capture instead. Kept for API parity with macOS.
+        // the overlay around each capture instead. Kept for API parity.
         self.visible_in_recordings = _is_visible;
     }
 

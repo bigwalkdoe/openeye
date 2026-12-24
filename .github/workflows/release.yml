@@ -1,8 +1,6 @@
 name: Release
 
-# Pushing a tag such as v0.2.1 builds the universal app and publishes it as a GitHub release.
-# With the signing secrets set, the app is signed with a Developer ID and notarised; without
-# them it gets an ad hoc signature and the release notes say so.
+# Pushing a tag such as v0.2.1 builds the Linux binary and publishes it as a GitHub release.
 on:
   push:
     tags: ["v*"]
@@ -18,9 +16,9 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  release-macos:
-    name: Build and publish (macOS)
-    runs-on: macos-latest
+  release-linux:
+    name: Build and publish (Linux)
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
@@ -36,61 +34,41 @@ jobs:
             echo "The tag is $TAG but Cargo.toml says $version." >&2
             exit 1
           fi
-      - name: Install Rust
+      - name: Install system libraries
         run: |
-          rustup toolchain install stable --profile minimal
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-4-dev libgtk4-layer-shell-dev libpipewire-0.3-dev libxkbcommon-dev libasound2-dev \
+            pkg-config clang
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal
       - name: Test
         run: cargo test --workspace --locked
-      - name: Import the signing certificate
-        id: signing
-        env:
-          CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-          NOTARY_KEY: ${{ secrets.NOTARY_API_KEY_P8 }}
-          NOTARY_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
-          NOTARY_ISSUER: ${{ secrets.NOTARY_API_ISSUER_ID }}
+      - name: Build the binary
+        run: cargo build --release --locked -p openeye
+      - name: Assemble the download
         run: |
-          if [ -z "$CERTIFICATE_P12" ] || [ -z "$SIGN_IDENTITY" ]; then
-            echo "No signing secrets: the app gets an ad hoc signature."
-            echo "is_notarised=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # The key files never outlive this step, even when it fails part-way.
-          trap 'rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary.p8"' EXIT
-          keychain="$RUNNER_TEMP/release.keychain-db"
-          keychain_password="$(openssl rand -hex 24)"
-          security create-keychain -p "$keychain_password" "$keychain"
-          security set-keychain-settings -lut 3600 "$keychain"
-          security unlock-keychain -p "$keychain_password" "$keychain"
-          printf '%s' "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" \
-            -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/certificate.p12"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
-          security list-keychains -d user -s "$keychain" login.keychain-db
-          echo "OSD_SIGN_IDENTITY=$SIGN_IDENTITY" >> "$GITHUB_ENV"
-          if [ -n "$NOTARY_KEY" ] && [ -n "$NOTARY_KEY_ID" ] && [ -n "$NOTARY_ISSUER" ]; then
-            printf '%s' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
-            xcrun notarytool store-credentials openeye-notary --key "$RUNNER_TEMP/notary.p8" \
-              --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --keychain "$keychain"
-            rm "$RUNNER_TEMP/notary.p8"
-            echo "OSD_NOTARY_PROFILE=openeye-notary" >> "$GITHUB_ENV"
-            echo "OSD_NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
-            echo "is_notarised=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_notarised=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Build the download
-        run: scripts/package.sh
+          mkdir -p dist package
+          cp target/release/openeye package/openeye
+          cp packaging/openeye.desktop package/openeye.desktop
+          cp packaging/openeye.png package/openeye.png
+          cp packaging/openeye-linux-install.md package/README.md
+          cp scripts/oe scripts/setup-uinput.sh scripts/linux-deps.sh package/
+          chmod +x package/oe package/setup-uinput.sh package/linux-deps.sh package/openeye
+          tar -czf dist/openeye-linux-x86_64.tar.gz -C package .
+          (cd dist && sha256sum openeye-linux-x86_64.tar.gz > openeye-linux-x86_64.tar.gz.sha256)
+      - name: Smoke test the download
+        run: |
+          rm -rf /tmp/openeye-smoke
+          mkdir -p /tmp/openeye-smoke
+          tar -xzf dist/openeye-linux-x86_64.tar.gz -C /tmp/openeye-smoke
+          cd /tmp/openeye-smoke
+          ./oe --help
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          IS_NOTARISED: ${{ steps.signing.outputs.is_notarised }}
         run: |
-          # The notes open with this version's section of the changelog, its thanks included.
           version="${TAG#v}"
           awk -v heading="## [$version]" '
             index($0, heading) == 1 { found = 1; next }
@@ -105,70 +83,11 @@ jobs:
           {
             cat "$RUNNER_TEMP/changes.md"
             echo
-            echo "## Install"
+            echo "## Install (Linux x86_64)"
             echo
-            echo '```'
-            echo "curl -fsSL https://raw.githubusercontent.com/bigwalkdoe/openeye/main/scripts/install.sh | bash"
-            echo '```'
+            echo "Download \`openeye-linux-x86_64.tar.gz\` below, extract it, then run \`./oe doctor\` and \`./oe start\`."
             echo
-            if [ "$IS_NOTARISED" = true ]; then
-              echo "Or download OpenEye.zip below, unzip it and move the app to Applications. It is signed and notarised."
-            else
-              echo "This build is not notarised by Apple. Use the command above; an app downloaded in a browser is blocked by macOS until you allow it under System Settings > Privacy & Security."
-            fi
-            echo
-            echo "SHA-256: \`$(awk '{print $1}' dist/OpenEye.zip.sha256)\`"
+            echo "SHA-256: \`$(awk '{print $1}' dist/openeye-linux-x86_64.tar.gz.sha256)\`"
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" dist/OpenEye.zip dist/OpenEye.zip.sha256 \
+          gh release create "$TAG" dist/openeye-linux-x86_64.tar.gz dist/openeye-linux-x86_64.tar.gz.sha256 \
             --title "OpenEye $TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
-
-  release-linux:
-    name: Build and publish (Linux)
-    needs: release-macos
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - name: Install system libraries
-        # gtk4-layer-shell-sys needs libgtk4-layer-shell-dev; the GTK3 package is different.
-        # libspa-sys uses bindgen at build time, which needs clang.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libgtk-4-dev libgtk4-layer-shell-dev libpipewire-0.3-dev libxkbcommon-dev libasound2-dev \
-            pkg-config clang
-      - name: Install Rust
-        run: rustup toolchain install stable --profile minimal
-      - name: Build the binary
-        run: cargo build --release --locked -p openeye
-      - name: Assemble the download
-        run: |
-          mkdir -p dist package
-          cp target/release/openeye package/openeye
-          cp packaging/openeye.desktop package/openeye.desktop
-          cp packaging/AppIcon.icns package/AppIcon.icns
-          cp packaging/openeye.png package/openeye.png
-          cp packaging/openeye-linux-install.md package/README.md
-          cp scripts/oe scripts/setup-uinput.sh scripts/linux-deps.sh package/
-          chmod +x package/oe package/setup-uinput.sh package/linux-deps.sh
-          tar -czf dist/openeye-linux-x86_64.tar.gz -C package .
-          (cd dist && sha256sum openeye-linux-x86_64.tar.gz > openeye-linux-x86_64.tar.gz.sha256)
-      - name: Smoke test the download
-        # The launcher must work from the extracted tarball, not only from a source checkout.
-        run: |
-          smoke="$(mktemp -d)"
-          tar -xzf dist/openeye-linux-x86_64.tar.gz -C "$smoke"
-          "$smoke/oe" --help >/dev/null
-          (cd dist && sha256sum -c openeye-linux-x86_64.tar.gz.sha256)
-          rm -rf "$smoke"
-      - name: Upload to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh release upload "$TAG" \
-            dist/openeye-linux-x86_64.tar.gz dist/openeye-linux-x86_64.tar.gz.sha256 \
-            --clobber

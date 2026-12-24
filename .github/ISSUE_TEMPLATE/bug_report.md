@@ -11,8 +11,8 @@ labels: bug
 **Steps to reproduce**
 
 **Environment**
-- macOS version:
-- Mac model / chip:
+- Linux distribution/version:
+- Desktop environment / compositor (X11 or Wayland):
 - OpenEye version or commit:
 - Output of `scripts/oe doctor`:
 

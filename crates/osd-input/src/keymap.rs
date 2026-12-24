@@ -1,4 +1,4 @@
-//! Key → macOS virtual keycode mapping for the US ANSI layout.
+//! Key → virtual keycode mapping for the US ANSI layout.
 //!
 //! Only shortcuts go through this table; free text is typed as Unicode and does not depend on
 //! the keyboard layout.
@@ -164,7 +164,7 @@ pub(crate) fn modifier_parts(modifiers: Modifiers) -> Vec<(u16, Modifiers)> {
     .collect()
 }
 
-/// Named system shortcuts and their default macOS key chords.
+/// Named system shortcuts and their default key chords.
 ///
 /// These are the factory defaults. A user who rebinds one in System Settings will get the
 /// wrong key until the live bindings are read from the system.

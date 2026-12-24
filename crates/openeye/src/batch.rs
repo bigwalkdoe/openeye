@@ -1,8 +1,8 @@
 //! Bookkeeping for one batch of commands from the model, and the checks that stop a batch.
 
 use osd_command::{Command, ParseError, Point};
-// Used by the macOS runner and by this module's tests; the Linux binary has no equivalent commands yet.
-use osd_input::{InputError, PictureGeometry, ScreenPoint};
+// Used by this module's tests/helpers.
+use osd_input::{PictureGeometry, ScreenPoint};
 
 /// The failure recorded when the pointer is not where the last command left it.
 pub const MOUSE_MOVED: &str = "the user moved the mouse, so the remaining commands were not run";
@@ -177,7 +177,7 @@ pub fn pointer_places(
 /// leave the display, so a click aimed at the edge lands on the last row or column, and it
 /// is the window there that has to be found.
 ///
-/// Helper for `pointer_places` (macOS runner and tests).
+/// Helper for `pointer_places`.
 #[allow(dead_code)]
 fn inside(place: ScreenPoint, geometry: PictureGeometry) -> ScreenPoint {
     const MARGIN: f64 = 0.5;
@@ -295,7 +295,7 @@ impl WatchPace {
     }
 }
 
-// macOS Applications folders; the Linux runner does not open apps by name yet.
+// Applications folders; app opening by name is not supported on Linux.
 /// The places an app named `name` may be opened from: the system's and the person's own
 /// Applications folders, nothing else. An app sitting in Downloads or on a mounted disk
 /// image is never started by name.
@@ -317,7 +317,7 @@ pub fn app_locations(name: &str, home: Option<&std::path::Path>) -> Vec<std::pat
     folders.into_iter().map(|folder| folder.join(&bundle)).collect()
 }
 
-// macOS bundle identifiers; the Linux runner does not check a frontmost app yet.
+// Bundle/app identifiers; frontmost-app checks are platform-specific.
 /// True when the app in front is the one that was asked for. Bundle identifiers are
 /// compared, not names: "Mail" must not be satisfied by another app whose name contains it.
 #[allow(dead_code)]

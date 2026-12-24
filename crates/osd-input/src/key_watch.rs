@@ -19,7 +19,7 @@ pub struct KeyDown {
     pub key_code: u16,
     /// True when the app posted this event itself.
     pub is_synthetic: bool,
-    /// True when the key is being held and macOS is repeating it.
+    /// True when the key is being held and the system is repeating it.
     pub is_repeat: bool,
 }
 

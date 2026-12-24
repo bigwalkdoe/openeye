@@ -57,10 +57,10 @@ pub enum InputError {
     #[error("{0}")]
     Other(String),
     /// The operating system refused to create or post an event.
-    #[error("macOS could not create {0}.")]
+    #[error("Could not create {0}.")]
     EventCreation(&'static str),
     /// The pointer position could not be read, so pointer commands cannot be placed safely.
-    #[error("macOS could not report the pointer position.")]
+    #[error("Could not report the pointer position.")]
     PointerUnavailable,
     /// The frontmost app holds secrets and is never controlled or read.
     #[error("{0} is protected; OpenEye does not control or read it.")]

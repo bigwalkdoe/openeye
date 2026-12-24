@@ -1,6 +1,6 @@
 //! Screen capture: downscaled JPEG pictures of the primary display.
 //!
-//! The pure parts (picture sizing, skipping unchanged pictures) live here; the macOS capture
+//! The pure parts (picture sizing, skipping unchanged pictures) live here; the platform capture
 //! itself is in [`linux`].
 
 pub mod linux;
@@ -120,7 +120,7 @@ pub enum CaptureError {
     /// Screen Recording permission is missing.
     #[error("Screen Recording permission is missing. Run `openeye doctor --request`.")]
     PermissionDenied,
-    /// macOS reported no display to capture.
+    /// No display was reported to capture.
     #[error("There is no display to capture.")]
     NoDisplay,
     /// The portal denied screen capture (Linux).
@@ -128,10 +128,10 @@ pub enum CaptureError {
         "The portal denied screen capture. Run `openeye setup` and allow screen recording for OpenEye, then try again."
     )]
     PortalDenied,
-    /// macOS did not answer in time.
+    /// The system did not answer in time.
     #[error("The screen did not return a picture in time.")]
     TimedOut,
-    /// macOS returned an error.
+    /// The system returned an error.
     #[error("Screen capture failed: {0}")]
     System(String),
     /// The picture could not be encoded.

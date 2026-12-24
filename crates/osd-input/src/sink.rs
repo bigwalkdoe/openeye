@@ -19,7 +19,7 @@ pub enum MouseAction {
 
 /// Receives the low-level events the executor produces.
 ///
-/// The real implementation posts them to macOS; [`RecordingSink`] stores them for tests.
+/// The real implementation posts them to the OS; [`RecordingSink`] stores them for tests.
 pub trait EventSink {
     /// Current pointer position in global screen points.
     ///

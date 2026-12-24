@@ -166,7 +166,7 @@ pub enum SpeechEvent {
 /// Whether this app may recognise speech.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpeechAccess {
-    /// macOS has not asked yet.
+    /// The system has not asked yet.
     NotAsked,
     /// The person or a policy refused.
     Denied,

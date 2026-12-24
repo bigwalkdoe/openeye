@@ -45,7 +45,7 @@ struct CachedSession {
 /// shown the portal dialog again.
 pub struct ScreenCapturer {
     max_width: u32,
-    /// Accepted for signature parity with macOS; a screencast cannot exclude windows.
+    /// Accepted for API parity; a screencast cannot exclude windows.
     #[allow(dead_code)]
     is_hidden: HiddenApp,
     restore_token_path: PathBuf,

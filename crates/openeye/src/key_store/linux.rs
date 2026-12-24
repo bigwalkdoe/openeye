@@ -15,9 +15,9 @@ use std::io::Write;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::PathBuf;
 
-/// Secret Service attribute for the app's item (the macOS keychain service name).
+/// Secret Service attribute for the app's item (service name).
 pub const SERVICE: &str = "dev.openeye.app";
-/// Secret Service attribute for the app's item (the macOS keychain account name).
+/// Secret Service attribute for the app's item (account name).
 pub const ACCOUNT: &str = "openai-api-key";
 
 /// The attribute name under which the service is stored.

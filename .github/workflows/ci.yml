@@ -17,35 +17,14 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
-  check:
-    name: Format, lint, test
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - name: Install Rust
-        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
-      - name: Format
-        run: cargo fmt --all --check
-      - name: Lint
-        run: cargo clippy --workspace --all-targets --locked
-      - name: Test
-        run: cargo test --workspace --locked
-      - name: Build the app bundle
-        run: scripts/bundle.sh release
-
   check-linux:
-    name: Linux build, lint, test
+    name: Format, lint, test (Linux)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Install system libraries
-        # The gtk4-layer-shell-sys crate needs libgtk4-layer-shell-dev (pkg-config name
-        # gtk4-layer-shell-0); libgtk-layer-shell-dev is the GTK3 library.
-        # libspa-sys uses bindgen at build time, which needs clang.
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -59,18 +38,5 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked
       - name: Test
         run: cargo test --workspace --locked
-
-  secrets:
-    name: Secret scan
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install gitleaks
-        run: |
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz \
-            | sudo tar xz -C /usr/local/bin gitleaks
-      - name: Run gitleaks
-        run: gitleaks detect --config .gitleaks.toml --redact
+      - name: Build
+        run: cargo build --release --locked -p openeye

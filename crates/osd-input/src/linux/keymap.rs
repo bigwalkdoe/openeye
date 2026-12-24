@@ -1,6 +1,6 @@
 //! Linux keysym mapping for the US ANSI layout.
 //!
-//! macOS virtual keycodes are mapped to Linux keysyms. Free text is typed as
+//! Virtual keycodes are mapped to Linux keysyms. Free text is typed as
 //! keysyms and shortcuts go through this table too, so the executor needs no
 //! changes. The Fn key has no Linux equivalent here and is refused.
 
@@ -8,15 +8,15 @@ use osd_command::Modifiers;
 #[cfg(test)]
 use osd_command::{Key, NamedKey};
 
-/// A Linux modifier key, as produced for the macOS modifier keycodes.
+/// A Linux modifier key, as produced for the virtual modifier keycodes.
 #[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Modifier {
-    /// The Super/Windows key, macOS Command.
+    /// The Super/Windows key.
     Super,
     /// Control.
     Control,
-    /// Alt, macOS Option.
+    /// Alt/Option.
     Alt,
     /// Shift.
     Shift,
@@ -53,7 +53,7 @@ mod keysym {
     pub const SHIFT_L: i32 = 0xFFE1;
 }
 
-/// Named keycodes, matching the macOS table in `crate::keymap`.
+/// Named keycodes, matching the table in `crate::keymap`.
 const NAMED: &[(u16, i32)] = &[
     (0x24, keysym::RETURN),
     (0x30, keysym::TAB),
@@ -71,7 +71,7 @@ const NAMED: &[(u16, i32)] = &[
     (0x79, keysym::PAGE_DOWN),
 ];
 
-/// Function keys F1 to F20, matching the macOS FUNCTION_KEYS table.
+/// Function keys F1 to F20, matching the FUNCTION_KEYS table.
 const FUNCTION: &[(u16, i32)] = &[
     (0x7A, keysym::function(1)),
     (0x78, keysym::function(2)),
@@ -96,7 +96,7 @@ const FUNCTION: &[(u16, i32)] = &[
 ];
 
 /// Unshifted characters on the US ANSI layout and their keycodes, matching the
-/// macOS PLAIN table.
+/// PLAIN table.
 pub(crate) const PLAIN: &[(char, u16)] = &[
     ('a', 0x00),
     ('s', 0x01),
@@ -230,7 +230,7 @@ const KEYSYM_TO_CHAR: &[(i32, char)] = &[
     (keysym::ESCAPE, '\x1b'),
 ];
 
-/// Looks up the keysym that a macOS keycode produces, if it has one.
+/// Looks up the keysym that a virtual keycode produces, if it has one.
 ///
 /// Returns `None` for keycodes outside the US ANSI table and for the Fn key,
 /// which has no Linux equivalent.
@@ -264,7 +264,7 @@ pub(crate) fn char_for_keysym(keysym: i32) -> Option<char> {
 /// The Linux Shift modifier keysym, used when typing a shifted character.
 pub(crate) const SHIFT_KEYSYM: i32 = keysym::SHIFT_L;
 
-/// The Linux modifier a macOS modifier keycode produces.
+/// The Linux modifier a virtual modifier keycode produces.
 #[cfg(test)]
 pub(crate) fn modifier_for_keycode(keycode: u16) -> Option<Modifier> {
     match keycode {
@@ -368,7 +368,7 @@ pub(crate) fn modifier_keysyms(modifiers: Modifiers) -> Vec<i32> {
     .collect()
 }
 
-/// The Linux input event code a macOS keycode produces, for `/dev/uinput`.
+/// The Linux input event code a virtual keycode produces, for `/dev/uinput`.
 pub(crate) fn linux_event_code_for_keycode(keycode: u16) -> Option<u16> {
     // Named keys.
     const NAMED_CODES: &[(u16, u16)] = &[
@@ -390,7 +390,7 @@ pub(crate) fn linux_event_code_for_keycode(keycode: u16) -> Option<u16> {
     if let Some((_, code)) = NAMED_CODES.iter().find(|(c, _)| *c == keycode) {
         return Some(*code);
     }
-    // Printable keys on the US ANSI layout, macOS keycode → Linux input event code.
+    // Printable keys on the US ANSI layout, virtual keycode → Linux input event code.
     const PRINTABLE_CODES: &[(u16, u16)] = &[
         (0x00, 30), // a
         (0x01, 31), // s

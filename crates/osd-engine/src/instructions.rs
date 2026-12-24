@@ -43,7 +43,7 @@ sleep 1500"
     };
 
     // Linux has no `open` and `window` commands (they are not implemented yet), and its
-    // system shortcuts differ from macOS. The rest of the instructions are shared.
+    // system shortcuts differ by platform. The rest of the instructions are shared.
     #[cfg(target_os = "linux")]
     let os_specific = "\n\n# Linux notes\n- There is no `open` or `window` command on Linux: opening an app or arranging its window is not available yet. Use the desktop's own shortcuts instead. To switch apps, use the desktop's app switcher (often the Super key or Alt+Tab). To show the desktop, use the desktop's show-desktop shortcut. To take a screenshot, use the desktop's screenshot shortcut (often PrintScreen).";
     #[cfg(not(target_os = "linux"))]
@@ -65,7 +65,7 @@ Keys and text go to the frontmost app, whatever you meant them for. Every result
 # Window
 - `window left`, `window right`, `window maximize`, `window minimize` and `window close` arrange the frontmost window. Use them instead of clicking a window's buttons or dragging its edges."#;
 
-    // The "switch to Safari" example only applies on macOS where `open` exists.
+    // The "switch to Safari" example only applies where `open` exists.
     #[cfg(target_os = "linux")]
     let open_window_example = "";
     #[cfg(not(target_os = "linux"))]

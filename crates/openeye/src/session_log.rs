@@ -1,6 +1,6 @@
 //! A plain-text record of each live session, kept on this machine.
 //!
-//! One file per session. On macOS it lives under `~/Library/Logs/OpenEye`; on Linux under
+//! One file per session. It lives under
 //! `$XDG_STATE_HOME/openeye` (or `~/.local/state/openeye`). It holds what was said,
 //! which commands ran and how each batch ended, so a session can be understood afterwards. Text
 //! the model typed is recorded only as a length, and pictures and audio are never written.
