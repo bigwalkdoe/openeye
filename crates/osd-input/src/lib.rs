@@ -1,8 +1,8 @@
 //! Turns [`osd_command::Command`] values into mouse and keyboard input.
 //!
 //! The logic (pointer timing, key mapping, hold tracking) is written against the [`EventSink`]
-//! trait so it can be tested without touching the real machine. On macOS the [`macos`] module
-//! provides the sink that posts real `CGEvent`s.
+//! trait so it can be tested without touching the real machine. The [`linux`] module
+//! provides the Linux event sinks.
 
 mod executor;
 mod geometry;
@@ -11,10 +11,7 @@ mod keymap;
 mod motion;
 mod sink;
 
-#[cfg(target_os = "linux")]
 pub mod linux;
-#[cfg(target_os = "macos")]
-pub mod macos;
 
 pub use executor::{Executor, ExecutorConfig, KEY_GAP};
 pub use geometry::{PictureGeometry, ScreenPoint, WindowOnScreen, owners_under};
@@ -71,9 +68,7 @@ pub enum InputError {
     /// The session was cancelled; nothing further is executed.
     #[error("Input was cancelled.")]
     Cancelled,
-    /// Accessibility permission is missing.
-    #[error(
-        "Input permission is missing. Allow this app in System Settings > Privacy & Security > Accessibility."
-    )]
+    /// Input permission is missing.
+    #[error("Input permission is missing.")]
     PermissionDenied,
 }

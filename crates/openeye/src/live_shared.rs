@@ -80,16 +80,10 @@ pub enum Work {
 pub enum Signal {
     /// Something from the model.
     Engine(EngineEvent),
-    /// The person made the stop gesture on the keyboard. (macOS only)
-    #[cfg(target_os = "macos")]
-    StopKey,
     /// The connection ended and a new session is being started.
     Reconnecting,
     /// The words of a piece of speech heard during a pause did not arrive in time.
     WordsOverdue(String),
-    /// The assistant went to sleep (`--wake-word`): stop talking and acting. (macOS only)
-    #[cfg(target_os = "macos")]
-    Asleep,
 }
 
 /// State shared between the conductor and the worker.
@@ -473,23 +467,6 @@ impl<S: EventSink + Send + 'static> Conductor<S> {
         }
     }
 
-    /// The options this session was started with.
-    #[cfg(target_os = "macos")]
-    pub fn options(&self) -> &StartOptions {
-        &self.options
-    }
-
-    /// The shared executor, for the menu bar's quit path.
-    #[cfg(target_os = "macos")]
-    pub fn executor(&self) -> Arc<Mutex<Executor<S>>> {
-        Arc::clone(&self.executor)
-    }
-
-    /// The cancel flag, for the menu bar's quit path.
-    #[cfg(target_os = "macos")]
-    pub fn cancel(&self) -> Arc<AtomicBool> {
-        Arc::clone(&self.shared.cancel)
-    }
 
     pub fn run(mut self, signals: mpsc::Receiver<Signal>) {
         let mut spoken = String::new();
@@ -508,24 +485,6 @@ impl<S: EventSink + Send + 'static> Conductor<S> {
                     spoken.clear();
                     had_call = false;
                     self.send_work(Work::Reset);
-                    continue;
-                }
-                #[cfg(target_os = "macos")]
-                Signal::Asleep => {
-                    // Asleep, nothing goes on: what was being said or done stops, as when
-                    // the person interrupts. No picture follows, because pictures are not
-                    // taken while asleep.
-                    self.interrupt();
-                    self.set_reply_active(false);
-                    // The sound in progress was cut off and cleared, so its end never comes.
-                    self.shared.is_person_speaking.store(false, Ordering::SeqCst);
-                    continue;
-                }
-                #[cfg(target_os = "macos")]
-                Signal::StopKey => {
-                    session_log::record("stop", "asked for by the keyboard or the menu bar");
-                    tracing::info!("stopped by the person");
-                    self.interrupt();
                     continue;
                 }
                 Signal::WordsOverdue(item_id) => {

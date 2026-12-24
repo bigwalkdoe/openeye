@@ -27,14 +27,7 @@ struct SessionLog {
 
 /// The folder session files live in, or `None` when the home folder is unknown.
 ///
-/// On macOS this is `~/Library/Logs/OpenEye`; on Linux it is
-/// `$XDG_STATE_HOME/openeye` (or `~/.local/state/openeye`).
-#[cfg(target_os = "macos")]
-pub fn directory() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|home| Path::new(&home).join("Library/Logs/OpenEye"))
-}
-
-#[cfg(target_os = "linux")]
+/// This is `$XDG_STATE_HOME/openeye` (or `~/.local/state/openeye`).
 pub fn directory() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
@@ -84,6 +77,19 @@ pub fn session_files(directory: &Path) -> Vec<String> {
     // The timestamp in the name sorts by time.
     names.sort_unstable_by(|left, right| right.cmp(left));
     names
+}
+
+/// Returns the newest session file path, or `None` when there is none.
+pub fn latest() -> std::io::Result<Option<PathBuf>> {
+    let Some(dir) = directory() else { return Ok(None); };
+    let names = session_files(&dir);
+    Ok(names.into_iter().next().map(|name| dir.join(name)))
+}
+
+/// Returns session file paths, newest first.
+pub fn list() -> std::io::Result<Vec<PathBuf>> {
+    let Some(dir) = directory() else { return Ok(Vec::new()); };
+    Ok(session_files(&dir).into_iter().map(|name| dir.join(name)).collect())
 }
 
 /// Creates the file readable by its owner only: it holds what was said in the session.

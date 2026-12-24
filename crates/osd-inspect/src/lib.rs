@@ -3,10 +3,7 @@
 //! The model asks for this with `inspect` when a picture alone is not enough, for example to
 //! read small text or to find a control's exact position.
 
-#[cfg(target_os = "linux")]
 pub mod linux;
-#[cfg(target_os = "macos")]
-pub mod macos;
 
 use std::fmt::Write;
 
@@ -55,7 +52,7 @@ pub struct Snapshot {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InspectError {
     /// Accessibility permission is missing.
-    #[error("Accessibility permission is missing. Run `openeye doctor --request`.")]
+    #[error("Accessibility permission is missing.")]
     PermissionDenied,
     /// No app is frontmost.
     #[error("There is no frontmost app to inspect.")]

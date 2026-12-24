@@ -3,7 +3,7 @@
 OpenEye lets a language model see your screen and use your mouse and keyboard. Read
 this before running it on a machine that matters.
 
-## What leaves your Mac
+## What leaves your machine
 
 While a session runs, the app sends to the model provider (OpenAI today):
 
@@ -20,10 +20,9 @@ Once at each start the app also asks GitHub whether a newer version exists. That
 carries no key, no picture and nothing about you or the session; like any request, it shows
 GitHub your network address. `--no-update-check` turns it off.
 
-Nothing is sent anywhere else. The app keeps a log of each session on your Mac, in
-`~/Library/Logs/OpenEye` (the newest 30); on Linux it is under
-`$XDG_STATE_HOME/openeye` (or `~/.local/state/openeye`). It holds what was said and
-which commands ran. Text the model typed is recorded only as a length, but what you say is
+Nothing is sent anywhere else. The app keeps a log of each session on your machine, under
+`$XDG_STATE_HOME/openeye` (or `~/.local/state/openeye`) (the newest 30). It holds what was said
+and which commands ran. Text the model typed is recorded only as a length, but what you say is
 recorded as the service transcribed it, so anything you dictate is in the log. `--no-log`
 turns the log off. Pictures and audio are not stored.
 
@@ -35,9 +34,7 @@ Anything you can do with a mouse and keyboard. The guards that exist:
   is frontmost, and those apps' windows are left out of every picture.
 - Speaking, pressing Escape twice, pressing any key or moving the mouse stops the running
   batch and releases every held key and button.
-- The model has no shell, file or network tool of its own. The one command that starts a
-  program, `open`, only accepts the plain name of an app in the system's or your own
-  Applications folders. That still includes Terminal.
+- The model has no shell, file or network tool of its own.
 - Every result tells the model which app is frontmost, and it is instructed not to type
   until the app it means is in front.
 
@@ -51,13 +48,8 @@ session running unattended, and do not run one while sensitive material is visib
 - A click can land on a protected app's window that is visible behind another app.
 - The model can type into the wrong app if the frontmost app changes between its looking
   and its typing.
-- A key pasted into the app is stored by the app itself, so the keychain asks you before
-  another program reads it. A key you add with the `security` tool can be read with that tool
-  by any process running as you.
-- Releases are not notarized yet and carry an ad hoc signature. The install script checks the
-  download against the checksum published beside it, which guards against a damaged
-  download, not against a compromised release. macOS asks for the permissions and for
-  keychain access again after each update, because the signature changes.
+- A key stored in the Secret Service (org.freedesktop.secrets) is gated by your keyring; a key
+  stored in the fallback file is protected only by its mode-0600 permissions.
 - On Linux (Wayland), the protected-app guard cannot be enforced: a PipeWire screencast
   stream cannot exclude windows, so a password manager or system password prompt that is
   visible may appear in pictures. The app warns about this at session start (check the
@@ -80,4 +72,4 @@ session running unattended, and do not run one while sensitive material is visib
 
 Please do not open a public issue for a security problem. Use GitHub's private vulnerability
 reporting on this repository ("Security" tab, "Report a vulnerability"). Include steps to
-reproduce and the macOS or Linux version. You should get a reply within a week.
+reproduce and the Linux distribution/version. You should get a reply within a week.

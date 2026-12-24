@@ -6,10 +6,6 @@
 mod device;
 mod resample;
 mod ring;
-#[cfg(target_os = "macos")]
-pub mod speech;
-#[cfg(target_os = "macos")]
-mod voice_processing;
 
 pub use device::{AudioIo, start};
 pub use resample::Resampler;

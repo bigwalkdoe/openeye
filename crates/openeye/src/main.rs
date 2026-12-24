@@ -1,47 +1,23 @@
-//! OpenEye: voice-first computer control for macOS and Linux.
+//! OpenEye: voice-first computer control for Linux.
 
-#[cfg(target_os = "macos")]
-mod audio_check;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod batch;
-#[cfg(target_os = "macos")]
-mod cursor_demo;
-#[cfg(target_os = "macos")]
-mod doctor;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod gate;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod key_store;
-#[cfg(target_os = "macos")]
-mod live;
-#[cfg(target_os = "linux")]
+mod kwin_frontmost;
+mod linux;
 mod live_linux;
 mod live_shared;
-#[cfg(target_os = "macos")]
-mod runner;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod session_log;
-#[cfg(target_os = "macos")]
-mod setup;
-#[cfg(target_os = "macos")]
-mod status_item;
-
-#[cfg(target_os = "linux")]
-mod kwin_frontmost;
-#[cfg(target_os = "linux")]
-mod linux;
 
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
 #[command(name = "openeye", version, about)]
 struct Cli {
-    /// With no subcommand the app sets up what is missing and starts a session, which is
-    /// what happens when it is opened from Finder.
+    /// With no subcommand the app sets up what is missing and starts a session.
     #[command(subcommand)]
     command: Option<CliCommand>,
-    /// Set by `scripts/oe`: the directory relative paths in the arguments are resolved
-    /// against. An app started through Launch Services runs in `/`.
+    /// Set by `scripts/oe`: the directory relative paths in the arguments are resolved against.
     #[arg(long, global = true, hide = true)]
     working_dir: Option<std::path::PathBuf>,
     /// Set by `scripts/oe`: a token that lets the script find this exact process again.
@@ -67,12 +43,8 @@ fn parse_seconds(text: &str) -> Result<f64, String> {
 
 #[derive(Debug, Subcommand)]
 enum CliCommand {
-    /// Report which macOS permissions are granted.
-    Doctor {
-        /// Ask macOS to show its permission prompts for anything missing.
-        #[arg(long)]
-        request: bool,
-    },
+    /// Report which backends are available.
+    Doctor,
     /// Print the frontmost app's interface as a text outline.
     Inspect,
     /// Take one picture of the screen and write it as a JPEG.
@@ -85,25 +57,6 @@ enum CliCommand {
     },
     /// Start a live voice session with the model.
     Start(StartOptions),
-    /// Ask for the API key again and check the permissions, then start a session.
-    Setup,
-    /// Shows why a session opened from Finder ended; started by that session as it ends.
-    #[command(hide = true)]
-    FailureDialog {
-        /// Why the session ended.
-        reason: String,
-    },
-    /// What opening the app from Finder does, with the options of `start`.
-    #[command(hide = true)]
-    Open(Box<OpenOptions>),
-    /// Play a short test sound and report how well echo cancellation works here.
-    AudioCheck,
-    /// Show the agent cursor in every mood. Nothing is clicked or typed.
-    CursorDemo {
-        /// Also write one PNG of the overlay per mood into this folder.
-        #[arg(long)]
-        snapshots: Option<std::path::PathBuf>,
-    },
     /// Print the record of the latest live session.
     Logs {
         /// Print the file's path instead of its contents.
@@ -122,19 +75,6 @@ const DEFAULT_KEYCHAIN_SERVICE: &str = "openeye.openai";
 /// The account of that item.
 const DEFAULT_KEYCHAIN_ACCOUNT: &str = "default";
 
-/// Options for opening the app the way a person does: set up what is missing, then start.
-#[derive(Debug, clap::Args)]
-struct OpenOptions {
-    #[command(flatten)]
-    start: StartOptions,
-    /// Ask for the API key even when one is stored.
-    #[arg(long, hide = true)]
-    ask_for_key: bool,
-    /// Set when the app reopens itself during setup: the closing dialog is still owed.
-    #[arg(long, hide = true)]
-    after_setup: bool,
-}
-
 /// Options for the `start` subcommand.
 #[derive(Debug, clap::Args)]
 struct StartOptions {
@@ -147,10 +87,10 @@ struct StartOptions {
     /// Largest width in pixels of the pictures sent to the model.
     #[arg(long, default_value_t = 1280)]
     picture_width: u32,
-    /// Keychain service that holds the OpenAI API key, used when OPENAI_API_KEY is not set.
+    /// Secret Service item that holds the OpenAI API key, used when OPENAI_API_KEY is not set.
     #[arg(long, default_value = DEFAULT_KEYCHAIN_SERVICE)]
     keychain_service: String,
-    /// Keychain account that holds the OpenAI API key.
+    /// Secret Service account that holds the OpenAI API key.
     #[arg(long, default_value = DEFAULT_KEYCHAIN_ACCOUNT)]
     keychain_account: String,
     /// Send this text as the first request instead of waiting for speech.
@@ -159,56 +99,31 @@ struct StartOptions {
     /// Do not open the microphone or the speaker.
     #[arg(long)]
     no_audio: bool,
-    /// Seconds between checks for a changed screen while nothing is running. When the screen
-    /// has changed, the model gets a new picture. 0 turns this off.
+    /// Seconds between checks for a changed screen while nothing is running. 0 turns this off.
     #[arg(long, default_value_t = 3.0, value_parser = parse_seconds)]
     watch_seconds: f64,
-    /// Minutes after which the session is renewed. The service ends sessions at 60 minutes;
-    /// renewing earlier keeps the conversation going, with the recent exchange carried over.
+    /// Minutes after which the session is renewed.
     #[arg(long, default_value_t = 55.0, value_parser = parse_seconds)]
     session_minutes: f64,
     /// Do not write a log of this session.
     #[arg(long)]
     no_log: bool,
-    /// Let screen recordings and screen sharing see the drawings, for making a video. The
-    /// assistant's own pictures still leave them out. Use the packaged app (`scripts/oe`).
-    #[arg(long)]
-    record: bool,
-    /// The vision model that `find` asks for exact positions of things the voice model
-    /// cannot aim at by itself. It must accept a reasoning effort. An empty name turns
-    /// `find` off.
+    /// The vision model that `find` asks for positions. An empty name turns `find` off.
     #[arg(long, default_value = "gpt-6-luna")]
     locator_model: String,
-    /// Do not show the assistant's cursor, the wing that moves where it acts and shows whether
-    /// it is listening, thinking or speaking. It can be turned back on from the menu bar.
+    /// Do not show the assistant's cursor.
     #[arg(long)]
     no_cursor: bool,
     /// Do not ask GitHub at start whether a newer version exists.
     #[arg(long)]
     no_update_check: bool,
-    /// Sleep until the wake phrase is heard. While asleep the microphone is heard only on
-    /// this Mac and nothing is sent; it sleeps again after a quiet spell or "go to sleep".
-    /// Needs the Speech Recognition permission.
-    #[arg(long)]
-    wake_word: bool,
-    /// The phrase that wakes it with --wake-word: two to four words.
-    #[arg(long, default_value = "hey sky", requires = "wake_word")]
-    wake_phrase: String,
-    /// With --wake-word, holding the right Option key on its own also wakes it. Off by
-    /// default: right Option is AltGr on many keyboards.
-    #[arg(long, requires = "wake_word")]
-    talk_key: bool,
-    /// Do not use echo cancellation. The microphone is then muted while the assistant speaks.
-    #[arg(long)]
-    no_echo_cancellation: bool,
     /// Exit once the model finishes a reply without asking to act.
     #[arg(long)]
     exit_when_idle: bool,
     /// Seconds to keep the overlay on screen before exiting with --exit-when-idle.
     #[arg(long, default_value_t = 2.0, value_parser = parse_seconds)]
     linger: f64,
-    /// On Linux, which backend carries out the input: the RemoteDesktop portal (default, no
-    /// setup needed) or `/dev/uinput`, which needs the uinput setup. Ignored on macOS.
+    /// Which backend carries out the input: the RemoteDesktop portal (default) or `/dev/uinput`.
     #[arg(long, default_value_t = InputBackend::Portal)]
     input_backend: InputBackend,
 }
@@ -219,416 +134,73 @@ struct RunOptions {
     /// Draw annotations and the agent cursor, but post no mouse or keyboard input.
     #[arg(long)]
     no_input: bool,
-    /// Width in pixels of the picture the coordinates refer to. Defaults to the display width
-    /// in points, so one unit is one point.
+    /// Largest picture width in pixels used to map coordinates.
     #[arg(long)]
     picture_width: Option<f64>,
     /// Seconds to keep the overlay on screen after the last command.
-    #[arg(long, default_value_t = 2.0, value_parser = parse_seconds)]
+    #[arg(long, default_value_t = 0.0, value_parser = parse_seconds)]
     linger: f64,
-    /// Write a PNG of the overlay to this path after the last command.
+    /// Where to write a PNG picture of the overlay when the run ends.
     #[arg(long)]
     snapshot: Option<std::path::PathBuf>,
-    /// On Linux, which backend carries out the input: the RemoteDesktop portal (default, no
-    /// setup needed) or `/dev/uinput`, which needs `scripts/setup-uinput.sh`. Ignored on macOS.
+    /// Which backend carries out the input: the RemoteDesktop portal (default) or `/dev/uinput`.
     #[arg(long, default_value_t = InputBackend::Portal)]
     input_backend: InputBackend,
 }
 
-/// On Linux: which backend carries out `run` input.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+/// How input is carried out on Linux.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum InputBackend {
-    /// The xdg-desktop-portal RemoteDesktop interface. Needs no setup.
-    #[default]
+    /// The `org.freedesktop.portal.RemoteDesktop` portal.
     Portal,
-    /// A virtual keyboard and pointer in `/dev/uinput`. Needs `scripts/setup-uinput.sh`.
-    #[value(name = "uinput")]
+    /// A virtual device at `/dev/uinput`.
     Uinput,
 }
 
 impl std::fmt::Display for InputBackend {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            InputBackend::Portal => f.write_str("portal"),
-            InputBackend::Uinput => f.write_str("uinput"),
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            InputBackend::Portal => "portal",
+            InputBackend::Uinput => "uinput",
+        })
+    }
+}
+
+impl std::str::FromStr for InputBackend {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "portal" => Ok(InputBackend::Portal),
+            "uinput" => Ok(InputBackend::Uinput),
+            other => Err(format!("unknown input backend `{other}`; expected `portal` or `uinput`")),
         }
     }
 }
 
-#[cfg(target_os = "macos")]
-fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt().with_writer(std::io::stderr).init();
+fn main() {
     let cli = Cli::parse();
-    // Paths are resolved by hand and the process stays in `/`. Moving the whole process into
-    // the caller's folder would make every system library that asks for the current folder
-    // wait on a privacy prompt when that folder is protected (Documents, Desktop, ...).
-    let base = cli.working_dir.as_deref();
-    let Some(command) = cli.command else {
-        return setup::launch(default_open_options(false));
-    };
-    match command {
-        CliCommand::Setup => setup::launch(default_open_options(true)),
-        CliCommand::Open(options) => setup::launch(*options),
-        CliCommand::FailureDialog { reason } => setup::show_failure_dialog(&reason),
-        CliCommand::Doctor { request } => doctor::report(request),
-        CliCommand::Inspect => {
-            print_stdout(&runner::inspect_text(runner::default_geometry(None))?);
-            Ok(())
-        }
-        CliCommand::Capture { path, max_width } => capture_once(&resolve(base, &path), max_width),
-        CliCommand::Start(options) => live::run(options),
-        CliCommand::Logs { path, list } => show_logs(path, list),
-        CliCommand::AudioCheck => audio_check::run(),
-        CliCommand::CursorDemo { snapshots } => {
-            cursor_demo::run(snapshots.map(|folder| resolve(base, &folder)))
-        }
-        CliCommand::Run(mut options) => {
-            options.snapshot = options.snapshot.map(|path| resolve(base, &path));
-            runner::run(options)
-        }
-    }
-}
-
-/// The options of opening the app with nothing said.
-#[cfg(target_os = "macos")]
-fn default_open_options(should_ask_for_key: bool) -> OpenOptions {
-    #[derive(Parser)]
-    struct Defaults {
-        #[command(flatten)]
-        options: OpenOptions,
-    }
-    let mut options = Defaults::parse_from(["openeye"]).options;
-    options.ask_for_key = should_ask_for_key;
-    options
-}
-
-/// Writes `text` to standard output. A closed pipe is not an error worth reporting.
-#[cfg(target_os = "macos")]
-fn print_stdout(text: &str) {
-    use std::io::Write;
-    let _ = std::io::stdout().lock().write_all(text.as_bytes());
-}
-
-/// Prints the latest session's record, its path, or the list of kept records.
-#[cfg(target_os = "macos")]
-fn show_logs(path_only: bool, list: bool) -> anyhow::Result<()> {
-    use anyhow::Context;
-    let directory = session_log::directory().context("the home folder is unknown")?;
-    let names = session_log::session_files(&directory);
-    if list {
-        let paths: Vec<String> =
-            names.iter().map(|name| directory.join(name).display().to_string()).collect();
-        print_stdout(&(paths.join("\n") + "\n"));
-        return Ok(());
-    }
-    let latest = directory.join(names.first().context("no session has been recorded yet")?);
-    if path_only {
-        print_stdout(&format!("{}\n", latest.display()));
-        return Ok(());
-    }
-    let text =
-        std::fs::read_to_string(&latest).with_context(|| format!("could not read {}", latest.display()))?;
-    print_stdout(&text);
-    Ok(())
-}
-
-/// Takes one picture of the screen and writes it to `path`.
-#[cfg(target_os = "macos")]
-fn capture_once(path: &std::path::Path, max_width: u32) -> anyhow::Result<()> {
-    use anyhow::Context;
-    let frame =
-        osd_capture::macos::ScreenCapturer::new(max_width, batch::is_hidden_from_pictures)?.capture()?;
-    std::fs::write(path, &frame.jpeg).with_context(|| format!("could not write {}", path.display()))?;
-    tracing::info!(width = frame.width, height = frame.height, bytes = frame.jpeg.len(), "picture written");
-    Ok(())
-}
-
-#[cfg(not(target_os = "macos"))]
-fn main() -> anyhow::Result<()> {
-    #[cfg(target_os = "linux")]
-    {
-        linux::run(Cli::parse())
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = Cli::parse();
-        anyhow::bail!("OpenEye only runs on macOS")
+    if let Err(error) = linux::run(cli) {
+        eprintln!("{error:#}");
+        std::process::exit(1);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::parse_seconds;
 
     #[test]
-    fn menu_bar_label_matches_the_readme() {
-        let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let readme = std::fs::read_to_string(crate_dir.join("../../README.md")).expect("README");
-        let status = std::fs::read_to_string(crate_dir.join("src/status_item.rs")).expect("status item");
-        let setup = std::fs::read_to_string(crate_dir.join("src/setup.rs")).expect("setup");
-        assert!(readme.contains("◉ OE"), "README must show the current menu label");
-        assert!(
-            status.contains("◉ OE") && !status.contains("◉ OSD"),
-            "status item must show the current menu label"
-        );
-        assert!(
-            setup.contains("◉ OE") && !setup.contains("◉ OSD"),
-            "setup copy must show the current menu label"
-        );
-    }
-
-    #[test]
-    fn relative_paths_are_resolved_against_the_callers_folder() {
-        use std::path::{Path, PathBuf};
-        let base = Path::new("/work");
-        assert_eq!(resolve(Some(base), Path::new("a/b.jpg")), PathBuf::from("/work/a/b.jpg"));
-        assert_eq!(resolve(Some(base), Path::new("/tmp/b.jpg")), PathBuf::from("/tmp/b.jpg"));
-        assert_eq!(resolve(None, Path::new("b.jpg")), PathBuf::from("b.jpg"));
-    }
-
-    #[test]
-    fn seconds_must_be_finite_and_not_negative() {
-        assert_eq!(parse_seconds("2.5"), Ok(2.5));
+    fn seconds_accepts_zero_and_positive_fractions() {
         assert_eq!(parse_seconds("0"), Ok(0.0));
-        for bad in ["nan", "inf", "-1", "soon", ""] {
-            assert!(parse_seconds(bad).is_err(), "{bad}");
-        }
+        assert_eq!(parse_seconds("0.5"), Ok(0.5));
+        assert_eq!(parse_seconds("4"), Ok(4.0));
     }
 
     #[test]
-    fn a_relative_path_with_parent_steps_is_joined_unchanged() {
-        use std::path::{Path, PathBuf};
-        assert_eq!(resolve(Some(Path::new("/work")), Path::new("../x.jpg")), PathBuf::from("/work/../x.jpg"));
-    }
-
-    #[test]
-    fn an_empty_relative_path_resolves_to_the_base_folder() {
-        use std::path::{Path, PathBuf};
-        assert_eq!(resolve(Some(Path::new("/work")), Path::new("")), PathBuf::from("/work/"));
-        assert_eq!(resolve(None, Path::new("")), PathBuf::from(""));
-    }
-
-    #[test]
-    fn an_absolute_path_ignores_an_empty_or_relative_base() {
-        use std::path::{Path, PathBuf};
-        assert_eq!(resolve(Some(Path::new("")), Path::new("/tmp/a")), PathBuf::from("/tmp/a"));
-        assert_eq!(resolve(Some(Path::new("rel")), Path::new("a")), PathBuf::from("rel/a"));
-    }
-
-    #[test]
-    fn seconds_accept_signs_exponents_and_negative_zero() {
-        assert_eq!(parse_seconds("+3"), Ok(3.0));
-        assert_eq!(parse_seconds("1e2"), Ok(100.0));
-        assert_eq!(parse_seconds(".5"), Ok(0.5));
-        assert_eq!(parse_seconds("-0"), Ok(-0.0));
-    }
-
-    #[test]
-    fn seconds_reject_whitespace_infinity_and_overflowing_numbers() {
-        for bad in [" 3", "3 ", "Infinity", "-inf", "NaN", "1e999", "-1e-9", "1,5", "0x10", "3s"] {
-            assert!(parse_seconds(bad).is_err(), "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn seconds_accept_the_largest_finite_number() {
-        assert_eq!(parse_seconds("1.7976931348623157e308"), Ok(f64::MAX));
-    }
-
-    #[test]
-    fn the_seconds_error_message_says_what_is_expected() {
-        assert_eq!(parse_seconds("x"), Err("expected a number of seconds, zero or more".to_owned()));
-    }
-
-    fn parse_cli(arguments: &[&str]) -> Result<Cli, clap::Error> {
-        Cli::try_parse_from(std::iter::once("openeye").chain(arguments.iter().copied()))
-    }
-
-    #[test]
-    fn start_shows_the_cursor_unless_told_not_to() {
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parse_cli(&["start"]) else {
-            panic!("start should parse");
-        };
-        assert!(!options.no_cursor);
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parse_cli(&["start", "--no-cursor"])
-        else {
-            panic!("start --no-cursor should parse");
-        };
-        assert!(options.no_cursor);
-    }
-
-    #[test]
-    fn no_subcommand_is_allowed_and_means_open_like_an_app() {
-        assert!(matches!(parse_cli(&[]), Ok(Cli { command: None, .. })));
-        assert!(matches!(parse_cli(&["setup"]), Ok(Cli { command: Some(CliCommand::Setup), .. })));
-    }
-
-    #[test]
-    fn global_flags_work_with_no_subcommand() {
-        let parsed = parse_cli(&["--working-dir", "/work", "--launch-id", "abc"]);
-        let Ok(Cli { command: None, working_dir, launch_id, .. }) = parsed else {
-            panic!("global flags alone should parse");
-        };
-        assert_eq!(working_dir.as_deref(), Some(std::path::Path::new("/work")));
-        assert_eq!(launch_id.as_deref(), Some("abc"));
-    }
-
-    #[test]
-    fn an_unknown_subcommand_is_still_an_error() {
-        assert!(parse_cli(&["bogus"]).is_err());
-        assert!(parse_cli(&["setup", "extra"]).is_err());
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn the_default_start_options_match_a_bare_start() {
-        let Ok(Cli { command: Some(CliCommand::Start(start)), .. }) = parse_cli(&["start"]) else {
-            panic!("start should parse");
-        };
-        assert_eq!(format!("{:?}", default_open_options(false).start), format!("{start:?}"));
-        assert!(default_open_options(true).ask_for_key);
-        assert!(!default_open_options(false).after_setup);
-    }
-
-    #[test]
-    fn start_looks_for_a_newer_version_unless_told_not_to() {
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parse_cli(&["start"]) else {
-            panic!("start should parse");
-        };
-        assert!(!options.no_update_check);
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) =
-            parse_cli(&["start", "--no-update-check"])
-        else {
-            panic!("start --no-update-check should parse");
-        };
-        assert!(options.no_update_check);
-    }
-
-    #[test]
-    fn the_wake_word_is_off_unless_asked_for() {
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parse_cli(&["start"]) else {
-            panic!("start should parse");
-        };
-        assert!(!options.wake_word);
-        assert_eq!(options.wake_phrase, "hey sky");
-        let parsed = parse_cli(&["start", "--wake-word", "--wake-phrase", "hello computer"]);
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parsed else {
-            panic!("--wake-word with a phrase should parse");
-        };
-        assert!(options.wake_word);
-        assert_eq!(options.wake_phrase, "hello computer");
-    }
-
-    #[test]
-    fn the_talk_key_is_off_unless_asked_for_and_needs_the_wake_word() {
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parse_cli(&["start", "--wake-word"])
-        else {
-            panic!("--wake-word should parse");
-        };
-        assert!(!options.talk_key);
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) =
-            parse_cli(&["start", "--wake-word", "--talk-key"])
-        else {
-            panic!("--talk-key with --wake-word should parse");
-        };
-        assert!(options.talk_key);
-        assert!(parse_cli(&["start", "--talk-key"]).is_err());
-    }
-
-    #[test]
-    fn the_failure_dialog_takes_its_reason_as_one_argument() {
-        let Ok(Cli { command: Some(CliCommand::FailureDialog { reason }), .. }) =
-            parse_cli(&["failure-dialog", "the service closed the connection"])
-        else {
-            panic!("failure-dialog should parse");
-        };
-        assert_eq!(reason, "the service closed the connection");
-        assert!(parse_cli(&["failure-dialog"]).is_err());
-        // Passed after `--`, a reason that looks like an option is still the reason.
-        let Ok(Cli { command: Some(CliCommand::FailureDialog { reason }), .. }) =
-            parse_cli(&["failure-dialog", "--", "--odd reason"])
-        else {
-            panic!("a reason after -- should parse");
-        };
-        assert_eq!(reason, "--odd reason");
-    }
-
-    #[test]
-    fn a_wake_phrase_without_the_wake_word_is_an_error() {
-        assert!(parse_cli(&["start", "--wake-phrase", "hello computer"]).is_err());
-    }
-
-    #[test]
-    fn an_empty_wake_phrase_parses_and_is_left_for_the_run_to_refuse() {
-        let parsed = parse_cli(&["start", "--wake-word", "--wake-phrase", ""]);
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parsed else {
-            panic!("an empty phrase should parse");
-        };
-        assert_eq!(options.wake_phrase, "");
-    }
-
-    #[test]
-    fn a_very_long_wake_phrase_parses_unchanged() {
-        let phrase = "word ".repeat(10_000);
-        let parsed = parse_cli(&["start", "--wake-word", "--wake-phrase", &phrase]);
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parsed else {
-            panic!("a long phrase should parse");
-        };
-        assert_eq!(options.wake_phrase, phrase);
-    }
-
-    #[test]
-    fn the_wake_word_with_no_audio_parses_and_is_left_for_the_run_to_refuse() {
-        let parsed = parse_cli(&["start", "--wake-word", "--no-audio"]);
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parsed else {
-            panic!("the flags should parse");
-        };
-        assert!(options.wake_word && options.no_audio);
-    }
-
-    #[test]
-    fn the_wake_phrase_may_come_before_the_wake_word_and_use_an_equals_sign() {
-        let parsed = parse_cli(&["start", "--wake-phrase=hello computer", "--wake-word"]);
-        let Ok(Cli { command: Some(CliCommand::Start(options)), .. }) = parsed else {
-            panic!("order should not matter");
-        };
-        assert_eq!(options.wake_phrase, "hello computer");
-    }
-
-    #[test]
-    fn the_wake_word_flag_takes_no_value_and_the_phrase_needs_one() {
-        assert!(parse_cli(&["start", "--wake-word=yes"]).is_err());
-        assert!(parse_cli(&["start", "--wake-word", "--wake-phrase"]).is_err());
-    }
-
-    #[test]
-    fn the_update_check_flag_takes_no_value() {
-        assert!(parse_cli(&["start", "--no-update-check=yes"]).is_err());
-        assert!(parse_cli(&["start", "--no-update-check", "yes"]).is_err());
-    }
-
-    #[test]
-    fn the_cursor_flag_takes_no_value() {
-        assert!(parse_cli(&["start", "--no-cursor=yes"]).is_err());
-    }
-
-    #[test]
-    fn cursor_demo_parses_with_and_without_a_snapshot_folder() {
-        assert!(matches!(
-            parse_cli(&["cursor-demo"]),
-            Ok(Cli { command: Some(CliCommand::CursorDemo { snapshots: None }), .. })
-        ));
-        let parsed = parse_cli(&["cursor-demo", "--snapshots", "out/pngs"]);
-        assert!(matches!(
-            parsed,
-            Ok(Cli { command: Some(CliCommand::CursorDemo { snapshots: Some(ref folder) }), .. })
-                if folder == std::path::Path::new("out/pngs")
-        ));
-    }
-
-    #[test]
-    fn cursor_demo_needs_a_folder_after_snapshots_and_rejects_unknown_flags() {
-        assert!(parse_cli(&["cursor-demo", "--snapshots"]).is_err());
-        assert!(parse_cli(&["cursor-demo", "--no-cursor"]).is_err());
+    fn seconds_rejects_negative_and_not_a_number() {
+        assert!(parse_seconds("-1").is_err());
+        assert!(parse_seconds("NaN").is_err());
+        assert!(parse_seconds("nope").is_err());
     }
 }

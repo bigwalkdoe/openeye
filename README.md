@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/banner.png" alt="OpenEye: a voice assistant that shares your Mac" width="100%">
+  <img src="assets/brand/banner.png" alt="OpenEye: a voice assistant that shares your screen" width="100%">
 </p>
 
 <p align="center">
@@ -7,8 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-14%2B-0B0D12?logo=apple&logoColor=white" alt="macOS 14 or later">
-  <img src="https://img.shields.io/badge/Linux-Fedora%2045-294172?logo=fedora&logoColor=white" alt="Linux Fedora 45">
+  <img src="https://img.shields.io/badge/Linux-Fedora%2045-294172?logo=fedora&logoColor=white" alt="Linux (Fedora 45)">
   <img src="https://img.shields.io/badge/Rust-stable-3B82FF?logo=rust&logoColor=white" alt="Rust stable">
   <img src="https://img.shields.io/badge/licence-MIT%20or%20Apache--2.0-BFDBFF" alt="MIT or Apache-2.0">
   <img src="https://img.shields.io/badge/status-experimental-FF6A1A" alt="Experimental">
@@ -26,9 +25,11 @@
 
 ---
 
-OpenEye is an open-source voice assistant for macOS and Linux, written in Rust. There is
-no chat window: you start it, you talk, and it works on the screen in front of you. The wake
-word is available on macOS.
+OpenEye is an open-source voice assistant for Linux, written in Rust. There is no chat window:
+you start it, you talk, and it works on the screen in front of you.
+
+> [!NOTE]
+> **Lifecycle split:** OpenEye is the **Linux-only** track. The cross-platform line (Linux + macOS) lives in the [`bigwalkdoe/openskydrive`](https://github.com/bigwalkdoe/openskydrive) fork (see `docs/REPOS.md` in the workspace hub).
 
 > [!WARNING]
 > It is early and experimental, and it controls your **real** mouse and keyboard. Read
@@ -36,7 +37,7 @@ word is available on macOS.
 
 ## Demo
 
-Real sessions, recorded on a Mac. The request is the line at the top or bottom of the clip.
+Real sessions. The request is the line at the top or bottom of the clip.
 
 <p align="center">
   The <a href="assets/demo/openeye-demo.mp4">full voice demo</a>
@@ -48,53 +49,25 @@ Real sessions, recorded on a Mac. The request is the line at the top or bottom o
 
 | | |
 |---|---|
-| 🎙️ **Listens and talks** | A live voice conversation; on macOS, echo cancellation lets you cut in while it is speaking. |
+| 🎙️ **Listens and talks** | A live voice conversation. |
 | 👀 **Sees your screen** | It gets a fresh picture after everything it does, when you start speaking, and when the screen changes by itself. |
-| 🖱️ **Uses the mouse and keyboard** | Clicks, drags, scrolls, types and presses shortcuts as real input events on macOS or Linux, one line at a time as the model thinks. |
+| 🖱️ **Uses the mouse and keyboard** | Clicks, drags, scrolls, types and presses shortcuts as real input events on Linux, one line at a time as the model thinks. |
 | ✏️ **Draws on the screen** | Circles, boxes, arrows and labels in a click-through overlay, to point at the thing instead of describing it. |
 | 🔎 **Zooms in** | Asks for an enlarged picture of small text and small targets before it clicks. |
-| ✋ **Stops when you say so** | Speak, press Escape twice, or just grab the mouse: it lets go of every key and button at once. |
+| ✋ **Stops when you say so** | Speak or just grab the mouse: it lets go of every key and button at once. |
 | 🔇 **Ignores noise** | A cough or a keyboard only pauses it. It carries on unless you actually said something to it. |
 | 🧾 **Keeps a log** | Every session is written to a local log, so you can see exactly what was said and done. |
 
 ## Things to say
 
-• "Open Safari and find the Rust book."
-• "Where do I change the wallpaper?" (it circles the place and tells you)
-• "Zoom in on the top right corner and read me the time."
-• "Type a reply saying I'll be ten minutes late."
-• "What does this error mean?"
-• "Stop." (or just start talking over it)
+- "Open Firefox and find the Rust book."
+- "Where do I change the wallpaper?" (it circles the place and tells you)
+- "Zoom in on the top right corner and read me the time."
+- "Type a reply saying I'll be ten minutes late."
+- "What does this error mean?"
+- "Stop." (or just start talking over it)
 
 ## Install
-
-### macOS
-
-You need a Mac on macOS 14 or later (Apple silicon or Intel) and an OpenAI API key with access
-to the Realtime API. Sessions are billed to that key.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/bigwalkdoe/openeye/main/scripts/install.sh | bash
-```
-
-This downloads the latest release, checks it against its checksum, puts OpenEye in
-Applications and opens it. The app then asks for two things, once:
-
-1. **Your API key.** Paste it; it is kept in your Mac's keychain and sent only to OpenAI.
-2. **Three permissions**: Accessibility, Screen Recording and Microphone. The app opens the
-   right page of System Settings for each.
-
-After that it is listening. Open OpenEye from Applications or Spotlight whenever you want
-it; `◉ OE` in the menu bar stops or quits it, and pressing Escape twice stops what it is doing.
-
-> Releases are not yet notarised by Apple. The command above works as it is; an app
-> downloaded in a browser is blocked by macOS until you allow it under System Settings >
-> Privacy & Security. macOS also asks for the permissions again after each update.
->
-> That command installs the latest release from this fork. No OpenEye releases are published
-> yet, so build from source below until the first tagged release is pushed.
-
-### Linux (Fedora 45 KDE Wayland)
 
 You need Fedora 45 (or another recent distribution), [Rust](https://rustup.rs), and the
 GTK4/libxkbcommon/ALSA development packages (`scripts/linux-deps.sh` prints the exact
@@ -115,166 +88,64 @@ cargo build -p openeye
 ./scripts/oe doctor
 
 # 4. Store your OpenAI API key.
-#    There is no `setup` dialog on Linux (./scripts/oe setup is macOS-only): put the key
-#    in the Secret Service (org.freedesktop.secrets) if it is running, or paste it into a
-#    mode-0600 file under $XDG_CONFIG_HOME/openeye/openai-api-key (or
-#    ~/.config/openeye/openai-api-key). You can also set OPENAI_API_KEY and run the
-#    binary directly.
+#    There is no setup dialog on Linux: put the key in the Secret Service
+#    (org.freedesktop.secrets) if it is running, or paste it into a mode-0600 file under
+#    $XDG_CONFIG_HOME/openeye/openai-api-key (or ~/.config/openeye/openai-api-key).
+#    You can also set OPENAI_API_KEY in the environment.
 
 # 5. Talk to it.
+#    `open`/`window` app-launching is not available on Linux yet.
+#    The session log is written under $XDG_STATE_HOME/openeye (or ~/.local/state/openeye).
 ./scripts/oe start
-./scripts/oe doctor
-./scripts/oe logs
 ```
 
 > Linux supports the core loop (capture, input, key store, session log, doctor), the voice
 > session (`start`) and the drawing overlay. App opening, window commands, the wake word and
-> echo cancellation are still macOS-only. On Wayland the protected-app guard cannot be
-> enforced for a screencast stream; this is the accepted v1 gap. See the
-> [roadmap](#roadmap).
-
-## Build from source
-
-You also need the Xcode command line tools (`xcode-select --install`) and
-[Rust](https://rustup.rs). The full Xcode is not needed.
-
-```bash
-git clone https://github.com/bigwalkdoe/openeye.git
-cd openeye
-
-# 1. Build the app. macOS gives permissions to the app, not to your terminal.
-scripts/bundle.sh release
-
-# 2. Grant the permissions. This opens the system prompts; then switch OpenEye on under
-#    System Settings > Privacy & Security > Accessibility and > Screen & System Audio Recording.
-scripts/oe doctor --request
-scripts/oe doctor              # should say "granted" (the microphone is asked on first use)
-
-# 3. Store your OpenAI API key in the keychain. You are asked to type it; it is not shown.
-security add-generic-password -s openeye.openai -a default -w
-
-# 4. Talk to it.
-scripts/oe start
-```
-
-Steps 2 and 3 can also be done in the app's own dialogs: `open target/OpenEye.app`.
-
-`scripts/bundle.sh` signs the app with the first code-signing identity in your keychain.
-Without one it uses an ad hoc signature, which works, but macOS then asks for the permissions
-again after every rebuild. Set `OSD_SIGN_IDENTITY` to choose an identity.
-
-### Linux
-
-You need [Rust](https://rustup.rs) and the GTK4/libxkbcommon/ALSA development packages
-(`scripts/linux-deps.sh` prints the exact `dnf` or `apt-get` command).
-
-```bash
-git clone https://github.com/bigwalkdoe/openeye.git
-cd openeye
-
-# 1. Install system packages.
-sudo dnf install $(scripts/linux-deps.sh | tail -1)
-
-# 2. Build the app.
-cargo build -p openeye
-
-# 3. Check what is available.
-./scripts/oe doctor
-
-# 4. Talk to it by hand first (no model needed).
-printf 'move 400,300\nrect 380,280,420,320 green\n' | ./scripts/oe run
-```
-
-The voice loop (`start`) and the drawing overlay work on Linux; app opening, window commands
-and the wake word are macOS-only. See the [roadmap](#roadmap).
+> echo cancellation are not part of the Linux track. On Wayland the protected-app guard cannot
+> be enforced for a screencast stream; this is the accepted gap. See the [roadmap](#roadmap).
 
 ## Using it
 
 ```bash
-scripts/oe start                               # talk to it (macOS and Linux)
-scripts/oe start --say "Open Safari"           # type the first request instead of saying it
-scripts/oe start --no-audio --say "Circle the Apple menu" --exit-when-idle
+scripts/oe start                               # talk to it
+scripts/oe start --say "Open Firefox"          # type the first request instead of saying it
+scripts/oe start --no-audio --say "Circle the menu" --exit-when-idle
 
 scripts/oe logs                                # what was said and done in the last session
-scripts/oe audio-check                         # how well echo cancellation works on this Mac (macOS only)
-scripts/oe doctor                              # permission/backend status (macOS and Linux)
-scripts/oe cursor-demo                         # the assistant's cursor in every state; nothing is clicked (macOS only)
+scripts/oe doctor                              # backend status
 ```
 
-On Linux, `doctor` reports which backends are available (capture portal, input portal/uinput,
-overlay, key store, session log directory). `start`, `run`, `capture` and `logs` work;
-`audio-check`, `cursor-demo` and `setup` are macOS-only. For the opt-in uinput input backend,
-run `./scripts/setup-uinput.sh` once (it asks for sudo) and log out and back in; the portal
-backend is the default and needs no setup.
+`doctor` reports which backends are available (capture portal, input portal/uinput, overlay,
+key store, session log directory). `start`, `run`, `capture` and `logs` work. For the opt-in
+uinput input backend, run `./scripts/setup-uinput.sh` once (it asks for sudo) and log out and
+back in; the portal backend is the default and needs no setup.
 
 While a session runs:
 
-• **Just talk.** A real request stops the assistant and gets an answer. Noise, a hum or a
-  "wow" only pauses it for a moment, and it carries on where it was.
-• **Press Escape twice** to stop it without speaking.
-• **Use the mouse or keyboard yourself** and the running batch of actions is abandoned.
-• **Watch the wing.** The assistant has its own cursor, shaped like the logo, with the tip
-  where it clicks. It flies to where it acts and leaves a short trail, and a ring spreads
-  out when it clicks. Around it you can see what the assistant is doing: a ring closing in
-  while it listens to you, a circling dot while it thinks, a sweeping arc while it looks
-  for something on the screen, and waves leaving its tail while it speaks. The moment you
-  speak it stops and listens.
-• **The menu-bar item** has Stop, Quit and Show Cursor. Ctrl-C in the terminal also quits.
+- **Just talk.** A real request stops the assistant and gets an answer. Noise, a hum or a "wow" only pauses it for a moment, and it carries on where it was.
+- **Move the mouse or press a key yourself** and the running batch of actions is abandoned.
+- **Watch the wing.** The assistant has its own cursor, shaped like the logo, with the tip where it clicks. It flies to where it acts and leaves a short trail, and a ring spreads out when it clicks.
 
-Useful `start` options: `--voice NAME`, `--model NAME`, `--picture-width PIXELS`,
-`--watch-seconds N` (how often to check for a changed screen; 0 turns it off),
-`--no-echo-cancellation`, `--no-log`, `--no-cursor` (start without the assistant's cursor), `--no-update-check` (do not ask GitHub at start whether a newer version exists), `--keychain-service NAME`, `--locator-model NAME` (the vision model that finds what `click on`, `move on`, `drag on` and `find` describe, from one more picture of the screen each time; empty turns it off), and `--record` (lets screen
-recordings see the drawings, which are hidden from them by default). `scripts/oe start --help`
-lists them all.
-
-<details>
-<summary><b>Using an environment variable instead of the keychain</b></summary>
-
-`scripts/oe` starts the app the way Finder would, so it does not pass your shell's
-environment on. To use `OPENAI_API_KEY`, run the binary directly:
-`target/OpenEye.app/Contents/MacOS/openeye start`. Permissions then belong to your
-terminal.
-</details>
-
-<details>
-<summary><b>Driving it by hand, without a model</b></summary>
-
-The command language can be run directly, which is how the input and drawing code is tested:
-
-```bash
-printf 'move 400,300\nrect 380,280,420,320 green\n' | scripts/oe run
-scripts/oe run --no-input < drawing.txt        # draw only, never touch input
-scripts/oe inspect                             # frontmost app's interface as text (macOS only)
-scripts/oe capture /tmp/screen.jpg             # one picture, as the model sees it
-```
-
-On Linux, `run`, `capture` work; `inspect` is not available.
-</details>
+The session log (also at `scripts/oe logs`) is the place to look when something odd
+happens: it records what the model said and every command that ran.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    You(("You")) -- "voice" --> App
-    Screen["Your screen"] -- "pictures" --> App
-    App["OpenEye<br/>(local, Rust)"] <-- "audio, pictures,<br/>command lines" --> Model["Realtime<br/>voice model"]
+    You["You"] -- "speech" --> App["OpenEye<br/>(local, Rust)"]
+    App <-- "audio, pictures,<br/>command lines" --> Model["Realtime<br/>voice model"]
     App -- "speech" --> You
     App -- "mouse and keyboard events" --> Apps["apps"]
     App -- "shapes and labels" --> Overlay["Click-through overlay"]
 ```
 
-1. The app streams your microphone to a realtime voice model (OpenAI Realtime today; the
-   model sits behind one small interface) and sends it pictures of your main display.
-2. The model replies with speech and with lines of a small command language, such as
-   `click 640,400`, `text hello`, `open Safari` or `rect 100,100,300,200 orange`.
-3. Each line is carried out **the moment it arrives**, while the model is still writing the
-   next one. Input lines become real mouse and keyboard events; drawing lines appear in a
-   transparent overlay that is left out of the pictures.
-4. After each batch the model gets a report (what ran, what failed, which app is in front)
-   and a fresh picture, and continues.
+1. The app streams your microphone to a realtime voice model (OpenAI Realtime today; the model sits behind one small interface) and sends it pictures of your main display.
+2. The model replies with speech and with lines of a small command language, such as `click 640,400`, `text hello` or `rect 100,100,300,200 orange`.
+3. Each line is carried out **the moment it arrives**, while the model is still writing the next one. Input lines become real mouse and keyboard events; drawing lines appear in a transparent overlay that is left out of the pictures.
+4. After each batch the model gets a report (what ran, what failed, which app is in front) and a fresh picture, and continues.
 
-Sessions renew themselves before the service's 60-minute limit, at a quiet moment, with the
-recent conversation carried over.
+Sessions renew themselves before the service's 60-minute limit, at a quiet moment, with the recent conversation carried over.
 
 ## Command language
 
@@ -287,65 +158,47 @@ Coordinates are pixels in the picture the model sees, origin at the top left.
 | `drag X1,Y1 X2,Y2 ...` | Press, move through the points, release |
 | `scroll DY[,DX]` | Scroll at the pointer; positive DY scrolls down |
 | `text TEXT` | Type the rest of the line exactly |
-| `press KEY [KEY ...] [xN]` | Press a key or shortcut, e.g. `press cmd+shift+z`; several keys are pressed in order and `xN` repeats them, e.g. `press down left x10` |
+| `press KEY [KEY ...] [xN]` | Press a key or shortcut, e.g. `press cmd+shift+z`; several keys are pressed in order and `xN` repeats them |
 | `hold KEY\|BUTTON`, `release` | Hold a key or button; release everything |
-| `hotkey NAME` | A system shortcut, e.g. `spotlight`, `mission_control` |
-| `open APP NAME` | Bring an app to the front, starting it if needed |
-| `window left\|right\|maximize\|minimize\|close` | Arrange the frontmost window |
 | `sleep [MS]` | Wait |
 | `zoom X,Y` | Get an enlarged picture of the area around a point |
-| `click [right\|middle] [double\|triple] on DESCRIPTION`, `move on DESCRIPTION`, `drag on FIRST; SECOND` | Aim at something described in words; a vision model finds it and the command runs there, in the same call |
+| `click [right\|middle] [double\|triple] on DESCRIPTION`, `move on DESCRIPTION`, `drag on FIRST; SECOND` | Aim at something described in words; a vision model finds it and the command runs there |
 | `find DESCRIPTION` | Ask a vision model for the position of something, as numbers |
 | `inspect` | Get the frontmost app's interface as text |
 | `rect`, `circle`, `line`, `polyline`, `arc`, `label` | Draw; options `[COLOR] [fill C] [width N] [id NAME]` |
 | `clear [ID]` | Remove drawings |
 | `stop` | Stop the batch |
 
+> `open`, `window`, and `hotkey` are not available on Linux.
+
 ## Safety
 
-• Commands are refused while a password manager, Keychain Access or a system password prompt
-  is in front, and those apps' windows are left out of every picture.
-• Speaking, Escape twice, moving the mouse or pressing a key stops the running batch.
-• A failed command skips the rest of its batch and releases all held keys and buttons.
-• `open` only starts apps from the Applications folders, and checks the right app is in front
-  before anything is typed.
-• Text the assistant types is recorded in logs only as a length. What you say is recorded as
-  transcribed; `--no-log` turns the session log off.
-• Your screen and microphone audio go to the model provider while a session runs.
+- Commands are refused while a password manager or a system password prompt is in front, and those apps' windows are left out of every picture.
+- Speaking, moving the mouse or pressing a key stops the running batch.
+- A failed command skips the rest of its batch and releases all held keys and buttons.
+- Text the assistant types is recorded in logs only as a length. What you say is recorded as transcribed; `--no-log` turns the session log off.
+- Your screen and microphone audio go to the model provider while a session runs.
 
 This is **not a sandbox**: the model can click and type anywhere else on your computer, and text on
 your screen can influence it. [SECURITY.md](SECURITY.md) has the details and the known limits.
 
-On Linux, the same safety model applies. One gap is accepted for v1: on Wayland the
-protected-app guard (keeping password manager windows out of pictures) cannot yet be enforced,
-because a PipeWire screencast stream cannot exclude windows. The app hides its overlay around
-each capture instead.
+On Linux, the same safety model applies. One gap is accepted: on Wayland the protected-app
+guard (keeping password manager windows out of pictures) cannot yet be enforced, because a
+PipeWire screencast stream cannot exclude windows. The app hides its overlay around each capture
+instead.
 
 ## Roadmap
 
-• [x] Voice in and out, with echo cancellation and noise handling
-• [x] Mouse, keyboard, app switching, zoom
-• [x] On-screen drawing overlay
-• [x] Session log, menu-bar item, automatic session renewal
-• [x] Linux: core loop (capture, input, key store, session log, doctor)
-• [x] Linux: voice loop and drawing overlay
-• [ ] Linux: app opening, window commands, wake word and echo cancellation
-• [ ] A second model provider (Gemini Live)
-• [ ] Window commands (maximise, minimise, close)
-• [ ] Signed and notarized downloads, so nobody has to build from source
-• [ ] More languages than English
+- [x] Voice in and out
+- [x] Mouse, keyboard, zoom
+- [x] On-screen drawing overlay
+- [x] Session log and automatic session renewal
+- [x] Linux: core loop (capture, input, key store, session log, doctor)
+- [x] Linux: voice loop and drawing overlay
+- [ ] Linux: app opening, window commands, wake word and echo cancellation
+- [ ] A second model provider (Gemini Live)
 
 ## Troubleshooting
-
-| Symptom | Try |
-|---|---|
-| `doctor` says a permission is missing after you granted it | Quit and reopen the terminal; if you rebuilt with an ad hoc signature, grant it again |
-| The assistant interrupts itself | `scripts/oe audio-check`; lower the volume, use headphones, or pass `--no-echo-cancellation` |
-| "no OpenAI API key" | Open the app and paste your key (or `scripts/oe setup`), or pass `--keychain-service` with the name you used |
-| It clicks slightly off target | Ask it to zoom first, or try `--picture-width 1600` |
-| Something went wrong and you want to see why | `scripts/oe logs` |
-
-### Linux
 
 | Symptom | Try |
 |---|---|
@@ -353,20 +206,23 @@ each capture instead.
 | `doctor` says `/dev/uinput` is missing | Run `./scripts/setup-uinput.sh` once (it needs sudo) and log out and back in; the portal backend is the default and needs no setup |
 | `doctor` says the capture portal is missing | Make sure `xdg-desktop-portal` and `xdg-desktop-portal-gtk` (or your desktop's portal) are running |
 | No OpenAI API key | Paste it into `$XDG_CONFIG_HOME/openeye/openai-api-key` (mode 0600), or ensure the Secret Service is running and store it there |
+| The assistant interrupts itself | Lower the volume or use headphones; or pass `--no-echo-cancellation` |
+| It clicks slightly off target | Ask it to zoom first, or try `--picture-width 1600` |
+| Something went wrong and you want to see why | `scripts/oe logs` |
 
 ## Project layout
 
 | Path | Purpose |
 |---|---|
 | `crates/osd-command` | The command language: types and parser |
-| `crates/osd-input` | Carries out input commands as macOS events or Linux portal/uinput events; watches for your own key presses |
-| `crates/osd-overlay` | The drawing overlay (AppKit on macOS, GTK4 layer-shell on Linux) |
-| `crates/osd-capture` | Screen pictures through ScreenCaptureKit (macOS) or the ScreenCast portal (Linux) |
+| `crates/osd-input` | Carries out input commands as input events; watches for your own key presses |
+| `crates/osd-overlay` | The drawing overlay (GTK4 layer-shell on Linux) |
+| `crates/osd-capture` | Screen pictures through the ScreenCast portal |
 | `crates/osd-inspect` | The frontmost app's accessibility tree as text |
-| `crates/osd-audio` | Microphone and speaker, with echo cancellation |
+| `crates/osd-audio` | Microphone and speaker |
 | `crates/osd-engine` | The realtime model session |
 | `crates/openeye` | The app: `start`, `run`, `doctor`, `logs` and the rest |
-| `packaging/`, `scripts/` | App bundle metadata, build and launch scripts (`scripts/oe` works on macOS and Linux) |
+| `packaging/`, `scripts/` | Desktop metadata and scripts (`scripts/oe`) |
 
 ## Contributing
 

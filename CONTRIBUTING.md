@@ -5,27 +5,23 @@ safety come before features.
 
 ## Getting set up
 
-You need macOS 14 or later, the Xcode command line tools and a stable Rust toolchain
-(`rustup toolchain install stable`).
+You need Fedora 45 (or another recent Linux distribution), a stable Rust toolchain
+(`rustup toolchain install stable`), and the GTK4/libxkbcommon/ALSA development packages
+(`scripts/linux-deps.sh` prints the exact install command).
 
 ```bash
 cargo test --workspace                      # hermetic: no network, no input, no permissions
 cargo clippy --workspace --all-targets
 cargo fmt --all
-scripts/bundle.sh                           # builds target/OpenEye.app
-scripts/oe doctor --request                # grant the permissions to the app
+cargo build -p openeye
+scripts/oe doctor                          # check backend status
 ```
-
-Always try input, capture and audio changes through `scripts/oe`, not the bare binary:
-macOS grants permissions to the signed app, and the bare binary inherits whatever your
-terminal happens to have.
 
 ## Rules the code follows
 
 - **Pure logic stays pure.** Parsing, timing, session state and report wording live in
-  modules with no I/O and are covered by unit tests. macOS calls live only in files named
-  `macos.rs`, `device.rs`, `voice_processing.rs`, `window.rs`, `doctor.rs` and
-  `status_item.rs`.
+  modules with no I/O and are covered by unit tests. Platform-specific calls live only in
+  platform-specific files (e.g. `linux.rs`, `doctor.rs`).
 - **Every `unsafe` block has a `// SAFETY:` comment** saying why it is sound.
 - **No `unwrap` outside tests.** Return an error with context instead.
 - **A failed command stops its batch and releases every held key and button.** Never add a

@@ -2,7 +2,6 @@
 
 use osd_command::{Command, ParseError, Point};
 // Used by the macOS runner and by this module's tests; the Linux binary has no equivalent commands yet.
-#[cfg(any(target_os = "macos", test))]
 use osd_input::{InputError, PictureGeometry, ScreenPoint};
 
 /// The failure recorded when the pointer is not where the last command left it.
@@ -149,17 +148,9 @@ pub fn is_protected_app(bundle_id: Option<&str>) -> bool {
     bundle_id.is_some_and(|id| PROTECTED_APPS.iter().any(|prefix| id.starts_with(prefix)))
 }
 
-/// The places on screen that `command` touches with the pointer: where it presses a
-/// button, turns the wheel or, with a button already held, drags to. Empty for commands
-/// that only use the keyboard or move a free pointer.
-///
-/// `pointer` is where the pointer really is, which may be on another display than the
-/// picture; commands that act where the pointer is are checked there.
-///
-/// # Errors
-/// Returns an error when a position of the command is not inside the picture.
-// macOS runner and unit tests only; the Linux binary has no equivalent commands yet.
-#[cfg(any(target_os = "macos", test))]
+/// The places on screen that `command` touches with the pointer.
+#[cfg(test)]
+#[allow(dead_code)]
 pub fn pointer_places(
     command: &osd_command::Command,
     is_button_held: bool,
@@ -187,7 +178,7 @@ pub fn pointer_places(
 /// is the window there that has to be found.
 ///
 /// Helper for `pointer_places` (macOS runner and tests).
-#[cfg(any(target_os = "macos", test))]
+#[allow(dead_code)]
 fn inside(place: ScreenPoint, geometry: PictureGeometry) -> ScreenPoint {
     const MARGIN: f64 = 0.5;
     let right = geometry.display_origin.x + geometry.width * geometry.points_per_pixel - MARGIN;
@@ -308,7 +299,7 @@ impl WatchPace {
 /// The places an app named `name` may be opened from: the system's and the person's own
 /// Applications folders, nothing else. An app sitting in Downloads or on a mounted disk
 /// image is never started by name.
-#[cfg(any(target_os = "macos", test))]
+#[allow(dead_code)]
 pub fn app_locations(name: &str, home: Option<&std::path::Path>) -> Vec<std::path::PathBuf> {
     let bundle = format!("{}.app", name.trim().trim_end_matches(".app"));
     let mut folders: Vec<std::path::PathBuf> = [
@@ -329,7 +320,7 @@ pub fn app_locations(name: &str, home: Option<&std::path::Path>) -> Vec<std::pat
 // macOS bundle identifiers; the Linux runner does not check a frontmost app yet.
 /// True when the app in front is the one that was asked for. Bundle identifiers are
 /// compared, not names: "Mail" must not be satisfied by another app whose name contains it.
-#[cfg(any(target_os = "macos", test))]
+#[allow(dead_code)]
 pub fn is_app_in_front(wanted_bundle_id: &str, front_bundle_id: Option<&str>) -> bool {
     !wanted_bundle_id.is_empty()
         && front_bundle_id.is_some_and(|front| front.eq_ignore_ascii_case(wanted_bundle_id))

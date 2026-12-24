@@ -16,9 +16,6 @@ pub struct AudioIo {
 enum Backend {
     /// Plain device streams: the microphone hears the speaker.
     Plain { _input: Stream, _output: Stream },
-    /// macOS voice processing: the speaker's sound is removed from the microphone.
-    #[cfg(target_os = "macos")]
-    EchoCancelled { _voice: crate::voice_processing::VoiceIo },
 }
 
 impl AudioIo {
@@ -27,10 +24,9 @@ impl AudioIo {
         self.playback.clone()
     }
 
-    /// True when the speaker's sound is removed from the microphone, so the microphone can
-    /// stay open while speech is playing.
+    /// True when the speaker's sound is removed from the microphone.
     pub fn is_echo_cancelled(&self) -> bool {
-        !matches!(self._backend, Backend::Plain { .. })
+        false
     }
 }
 
@@ -39,35 +35,16 @@ impl AudioIo {
 /// `on_microphone` receives mono 16-bit audio at `rate` from an audio thread; it must return
 /// quickly. Speech pushed to [`AudioIo::playback`] is expected at the same `rate`.
 ///
-/// With `should_cancel_echo`, echo cancellation is used when the system offers it; when it
-/// does not, plain streams are used instead and [`AudioIo::is_echo_cancelled`] says so.
+/// `should_cancel_echo` is accepted for API compatibility but not supported on Linux.
 ///
 /// # Errors
 /// Returns an error when a device is missing or cannot be opened.
 pub fn start(
     rate: u32,
-    should_cancel_echo: bool,
+    _should_cancel_echo: bool,
     on_microphone: impl FnMut(Vec<i16>) + Send + 'static,
 ) -> Result<AudioIo, AudioError> {
-    // Shared so the plain streams can take over the callback if echo cancellation fails.
     let on_microphone = Arc::new(Mutex::new(on_microphone));
-    #[cfg(target_os = "macos")]
-    if should_cancel_echo {
-        let callback = Arc::clone(&on_microphone);
-        let started = crate::voice_processing::start(rate, move |samples| {
-            if let Ok(mut callback) = callback.lock() {
-                callback(samples);
-            }
-        });
-        match started {
-            Ok((voice, playback)) => {
-                return Ok(AudioIo { playback, _backend: Backend::EchoCancelled { _voice: voice } });
-            }
-            Err(error) => tracing::warn!(%error, "echo cancellation is unavailable; using plain audio"),
-        }
-    }
-    #[cfg(not(target_os = "macos"))]
-    let _ = should_cancel_echo;
     start_plain(rate, move |samples| {
         if let Ok(mut callback) = on_microphone.lock() {
             callback(samples);

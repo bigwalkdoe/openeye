@@ -1,15 +1,11 @@
 //! Linux entry points.
-//!
-//! The Linux backends land in later tasks: capture (2), overlay (3), input (4)
-//! and the app shell (5). Until then each subcommand reports that it is not
-//! available yet, naming what it would do, so a missing backend is never silent.
 
 use crate::live_linux;
 use crate::{Cli, CliCommand, InputBackend, resolve};
 use anyhow::Context;
-use osd_command::{Command, Modifiers, MouseButton, parse_line};
+use osd_command::{Command, parse_line};
 use osd_input::linux::{LinuxEventSink, UinputEventSink};
-use osd_input::{EventSink, Executor, ExecutorConfig, InputError, MouseAction, PictureGeometry, ScreenPoint};
+use osd_input::{EventSink, Executor, ExecutorConfig, InputError, PictureGeometry, ScreenPoint};
 use osd_overlay::{OverlayHandle, install};
 use std::io::BufRead;
 use std::sync::{Arc, Mutex};
@@ -31,12 +27,17 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
     let Cli { command, working_dir, .. } = cli;
     let base = working_dir.as_deref();
     let Some(command) = command else {
-        print_line("OpenEye on Linux: there is no session yet; the Linux backends are not built.");
+        print_line("OpenEye on Linux: there is no session yet; run `openeye start` to begin.");
         return Ok(());
     };
     match command {
-        CliCommand::Doctor { .. } => doctor::report(),
-        CliCommand::Inspect => unavailable("inspect"),
+        CliCommand::Doctor => doctor::report(),
+        CliCommand::Inspect => {
+            let geometry = picture_geometry(1280);
+            let text = live_linux::inspect(geometry).map_err(anyhow::Error::msg)?;
+            print_line(&text);
+            Ok(())
+        }
         CliCommand::Capture { path, max_width } => {
             let path = resolve(base, &path);
             let frame = osd_capture::ScreenCapturer::new(max_width, hidden_app)
@@ -54,12 +55,26 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             Ok(())
         }
         CliCommand::Start(options) => live_linux::run(options),
-        CliCommand::Setup => unavailable("setup"),
-        CliCommand::FailureDialog { .. } => unavailable("failure-dialog"),
-        CliCommand::Open(_) => unavailable("open"),
-        CliCommand::AudioCheck => unavailable("audio-check"),
-        CliCommand::CursorDemo { .. } => unavailable("cursor-demo"),
-        CliCommand::Logs { .. } => unavailable("logs"),
+        CliCommand::Logs { path, list } => {
+            if list {
+                for file in crate::session_log::list().map_err(|e| anyhow::anyhow!("{e}"))? {
+                    print_line(&file.display().to_string());
+                }
+                return Ok(());
+            }
+            let Some(latest) = crate::session_log::latest().map_err(|e| anyhow::anyhow!("{e}"))? else {
+                print_line("OpenEye: no session log yet.");
+                return Ok(());
+            };
+            if path {
+                print_line(&latest.display().to_string());
+            } else {
+                let text = std::fs::read_to_string(&latest)
+                    .map_err(|error| anyhow::anyhow!("could not read {}: {error}", latest.display()))?;
+                print!("{text}");
+            }
+            Ok(())
+        }
         CliCommand::Run(options) => run_session(options),
     }
 }
@@ -67,7 +82,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
 /// Reads commands from standard input and carries them out with the chosen input sink,
 /// showing the agent cursor on the overlay as it goes.
 fn run_session(options: crate::RunOptions) -> anyhow::Result<()> {
-    let geometry = picture_geometry(options.picture_width);
+    let geometry = picture_geometry(options.picture_width.map(|w| w as u32).unwrap_or(1280));
     let centre = ScreenPoint { x: geometry.width / 2.0, y: geometry.height / 2.0 };
     let sink: SessionSink = match options.input_backend {
         InputBackend::Portal => SessionSink::Portal(
@@ -103,11 +118,11 @@ impl EventSink for SessionSink {
 
     fn mouse(
         &mut self,
-        action: MouseAction,
-        button: MouseButton,
+        action: osd_input::MouseAction,
+        button: osd_command::MouseButton,
         at: ScreenPoint,
         click_count: u8,
-        modifiers: Modifiers,
+        modifiers: osd_command::Modifiers,
     ) -> Result<(), InputError> {
         match self {
             SessionSink::Portal(sink) => sink.mouse(action, button, at, click_count, modifiers),
@@ -115,7 +130,7 @@ impl EventSink for SessionSink {
         }
     }
 
-    fn key(&mut self, keycode: u16, is_down: bool, modifiers: Modifiers) -> Result<(), InputError> {
+    fn key(&mut self, keycode: u16, is_down: bool, modifiers: osd_command::Modifiers) -> Result<(), InputError> {
         match self {
             SessionSink::Portal(sink) => sink.key(keycode, is_down, modifiers),
             SessionSink::Uinput(sink) => sink.key(keycode, is_down, modifiers),
@@ -129,7 +144,7 @@ impl EventSink for SessionSink {
         }
     }
 
-    fn scroll(&mut self, dy: i32, dx: i32, modifiers: Modifiers) -> Result<(), InputError> {
+    fn scroll(&mut self, dy: i32, dx: i32, modifiers: osd_command::Modifiers) -> Result<(), InputError> {
         match self {
             SessionSink::Portal(sink) => sink.scroll(dy, dx, modifiers),
             SessionSink::Uinput(sink) => sink.scroll(dy, dx, modifiers),
@@ -161,9 +176,7 @@ fn execute_command(
         return Ok(());
     }
     if matches!(command, Command::Open(_) | Command::Window(_)) {
-        return Err(InputError::Other(
-            "opening apps and arranging windows is not available on Linux yet".into(),
-        ));
+        return Err(InputError::Other("opening apps and arranging windows is not available on Linux".into()));
     }
     if matches!(command, Command::Find(_) | Command::Aimed { .. }) {
         return Err(InputError::Other("finding things by description is not available in `run`".into()));
@@ -171,7 +184,6 @@ fn execute_command(
     show_cursor_target(command, overlay);
     let mut executor = lock(executor);
     if let Command::Keys { chords, times } = command {
-        // One press at a time, as in a live session.
         for (index, press) in key_presses(chords, *times).iter().enumerate() {
             if index > 0 {
                 std::thread::sleep(KEY_GAP);
@@ -209,13 +221,12 @@ fn show_cursor_target(command: &Command, overlay: &OverlayHandle) {
     }
 }
 
-/// A row of keys as single presses, in the order they are pressed: the whole row `times` times.
+/// A row of keys as single presses, in the order they are pressed.
 fn key_presses(chords: &[osd_command::KeyChord], times: u32) -> Vec<Command> {
     (0..times).flat_map(|_| chords.iter().map(|chord| Command::Press(*chord))).collect()
 }
 
-/// Reads commands from standard input line by line and passes each to `execute`, stopping on
-/// the first error or `stop`. Returns true if every line ran.
+/// Reads commands from standard input line by line and passes each to `execute`.
 fn run_lines<F>(mut execute: F) -> bool
 where
     F: FnMut(&Command) -> Result<(), InputError>,
@@ -252,30 +263,18 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().expect("the executor lock is poisoned")
 }
 
-/// How large the captured picture is: Linux has no display configuration to read yet, so the
-/// picture is `width` pixels wide and 16:9 tall, one pixel per screen point.
-fn picture_geometry(picture_width: Option<f64>) -> PictureGeometry {
-    let width = picture_width.filter(|width| width.is_finite() && *width >= 64.0).unwrap_or(1280.0);
+/// How large the captured picture is.
+fn picture_geometry(picture_width: u32) -> PictureGeometry {
+    let width = (picture_width.max(64)) as f64;
     let height = width * 9.0 / 16.0;
     PictureGeometry { display_origin: ScreenPoint { x: 0.0, y: 0.0 }, points_per_pixel: 1.0, width, height }
 }
 
-/// Prints one line to standard output. A closed pipe is not an error.
-fn print_line(text: &str) {
-    use std::io::Write;
-    let mut out = std::io::stdout().lock();
-    let _ = writeln!(out, "{text}");
+/// A window that must not appear in pictures. KWin bridge reports the frontmost app id.
+fn hidden_app(app_id: &str) -> bool {
+    crate::batch::is_protected_app(Some(app_id))
 }
 
-/// Prints that a command is not available on Linux yet.
-fn unavailable(command: &str) -> anyhow::Result<()> {
-    print_line(&format!("OpenEye on Linux: `{command}` is not available yet."));
-    Ok(())
-}
-
-/// Linux has no bundle identifiers, and a PipeWire screencast stream cannot
-/// exclude windows, so nothing is hidden; the app hides the overlay around
-/// each capture instead.
-fn hidden_app(_bundle_id: &str) -> bool {
-    false
+fn print_line(message: &str) {
+    println!("{message}");
 }

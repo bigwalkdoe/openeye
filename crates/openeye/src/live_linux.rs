@@ -230,16 +230,6 @@ impl Capture for ScreenCapturer {
 
 /// Runs a live session with a key that is already loaded.
 pub fn run_with_key(options: StartOptions, api_key: ApiKey) -> anyhow::Result<()> {
-    // Linux has no wake word: the microphone is always listening when the session runs.
-    if options.wake_word {
-        anyhow::bail!("--wake-word is not available on Linux: there is no speech recognition here");
-    }
-    if options.talk_key {
-        anyhow::bail!("--talk-key is not available on Linux: there is no speech recognition here");
-    }
-    if options.say.is_some() && options.wake_word {
-        anyhow::bail!("--say starts a request at once, so it cannot be used with --wake-word");
-    }
 
     // The KWin bridge reports the frontmost app id and the protected-app guard can refuse
     // risky actions. On Wayland a PipeWire screencast stream still cannot exclude windows,
@@ -290,10 +280,6 @@ pub fn run_with_key(options: StartOptions, api_key: ApiKey) -> anyhow::Result<()
     release_input_on_interrupt(Some(Arc::clone(&executor)))?;
 
     let overlay = install(geometry.points_per_pixel).context("there is no screen to draw the overlay on")?;
-    if options.record {
-        // Safe for the model's pictures: the capturer leaves this app's windows out.
-        overlay.set_visible_in_recordings(true);
-    }
     overlay.set_cursor_enabled(!options.no_cursor);
     // The cursor starts where the pointer is; from then on it goes where the assistant acts.
     match lock(&executor).pointer_in_picture() {
@@ -342,7 +328,7 @@ pub fn run_with_key(options: StartOptions, api_key: ApiKey) -> anyhow::Result<()
     let audio = if options.no_audio {
         None
     } else {
-        Some(start_audio(&shared, Arc::clone(&is_ready), !options.no_echo_cancellation)?)
+        Some(start_audio(&shared, Arc::clone(&is_ready))?)
     };
     let playback = audio.as_ref().map(|audio| audio.playback());
     spawn_cursor_mood(overlay, Arc::clone(&shared), audio.as_ref().map(|audio| audio.playback()));
@@ -440,22 +426,20 @@ pub(crate) fn load_api_key(service: &str, account: &str) -> anyhow::Result<ApiKe
     )
 }
 
-/// Starts the microphone and speaker. With echo cancellation the microphone stays open all
-/// the time. Without it the microphone sends silence while the model is speaking, because
-/// the model would otherwise hear and interrupt itself.
+/// Starts the microphone and speaker. The microphone sends silence while the model is
+/// speaking, because the model would otherwise hear and interrupt itself.
 /// Nothing is sent before the session is ready, so speech can never reach a session that
 /// does not have its instructions yet.
 fn start_audio(
     shared: &Arc<Shared>,
     is_ready: Arc<AtomicBool>,
-    should_cancel_echo: bool,
 ) -> anyhow::Result<osd_audio::AudioIo> {
-    // Filled in once the audio has started: the speaker's queue when the microphone must be
-    // muted while it plays, nothing when echo cancellation makes that unnecessary.
+    // Filled in once the audio has started: the speaker's queue so the microphone can be
+    // muted while it plays.
     let mute_slot: Arc<Mutex<Option<osd_audio::Playback>>> = Arc::new(Mutex::new(None));
     let slot = Arc::clone(&mute_slot);
     let inputs = shared.inputs.clone();
-    let audio = osd_audio::start(SAMPLE_RATE, should_cancel_echo, move |samples| {
+    let audio = osd_audio::start(SAMPLE_RATE, false, move |samples| {
         let is_speaking = slot.lock().ok().and_then(|slot| slot.as_ref().map(osd_audio::Playback::is_active));
         let samples = if is_speaking == Some(true) { vec![0; samples.len()] } else { samples };
         if !is_ready.load(Ordering::SeqCst) {

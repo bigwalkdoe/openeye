@@ -5,7 +5,6 @@ This tarball is a standalone OpenEye build for Linux (x86_64). It contains:
 - `openeye` — the app binary
 - `oe` — a launcher that runs the binary (on Linux it runs the binary directly)
 - `openeye.desktop` / `openeye.png` — desktop entry and icon
-- `AppIcon.icns` — the macOS app icon (for reference)
 - `README.md` — this file
 - `setup-uinput.sh` — optional helper for the opt-in `/dev/uinput` input backend
 - `linux-deps.sh` — prints the system packages needed to build from source
