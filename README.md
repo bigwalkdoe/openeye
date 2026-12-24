@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/banner.png" alt="OpenEye: a voice assistant that shares your screen" width="100%">
+  <img src="assets/brand/banner.png" alt="OpenEye: a voice assistant for Linux" width="100%">
 </p>
 
 <p align="center">
