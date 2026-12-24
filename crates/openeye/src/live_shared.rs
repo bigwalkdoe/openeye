@@ -467,7 +467,6 @@ impl<S: EventSink + Send + 'static> Conductor<S> {
         }
     }
 
-
     pub fn run(mut self, signals: mpsc::Receiver<Signal>) {
         let mut spoken = String::new();
         let mut had_call = false;

@@ -4,9 +4,9 @@
 //! click-through window and returns an [`OverlayHandle`] that any thread can use to draw.
 
 pub mod cursor;
-mod scene;
 mod linux;
+mod scene;
 
 pub use cursor::Mood;
-pub use scene::{Scene, SceneChange, ShapeKey};
 pub use linux::{OverlayHandle, install};
+pub use scene::{Scene, SceneChange, ShapeKey};

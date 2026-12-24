@@ -81,14 +81,18 @@ pub fn session_files(directory: &Path) -> Vec<String> {
 
 /// Returns the newest session file path, or `None` when there is none.
 pub fn latest() -> std::io::Result<Option<PathBuf>> {
-    let Some(dir) = directory() else { return Ok(None); };
+    let Some(dir) = directory() else {
+        return Ok(None);
+    };
     let names = session_files(&dir);
     Ok(names.into_iter().next().map(|name| dir.join(name)))
 }
 
 /// Returns session file paths, newest first.
 pub fn list() -> std::io::Result<Vec<PathBuf>> {
-    let Some(dir) = directory() else { return Ok(Vec::new()); };
+    let Some(dir) = directory() else {
+        return Ok(Vec::new());
+    };
     Ok(session_files(&dir).into_iter().map(|name| dir.join(name)).collect())
 }
 

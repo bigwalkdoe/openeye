@@ -130,7 +130,12 @@ impl EventSink for SessionSink {
         }
     }
 
-    fn key(&mut self, keycode: u16, is_down: bool, modifiers: osd_command::Modifiers) -> Result<(), InputError> {
+    fn key(
+        &mut self,
+        keycode: u16,
+        is_down: bool,
+        modifiers: osd_command::Modifiers,
+    ) -> Result<(), InputError> {
         match self {
             SessionSink::Portal(sink) => sink.key(keycode, is_down, modifiers),
             SessionSink::Uinput(sink) => sink.key(keycode, is_down, modifiers),

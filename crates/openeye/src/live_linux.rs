@@ -230,7 +230,6 @@ impl Capture for ScreenCapturer {
 
 /// Runs a live session with a key that is already loaded.
 pub fn run_with_key(options: StartOptions, api_key: ApiKey) -> anyhow::Result<()> {
-
     // The KWin bridge reports the frontmost app id and the protected-app guard can refuse
     // risky actions. On Wayland a PipeWire screencast stream still cannot exclude windows,
     // so a password manager or system password prompt that is visible may appear in
@@ -325,11 +324,7 @@ pub fn run_with_key(options: StartOptions, api_key: ApiKey) -> anyhow::Result<()
 
     let is_ready = Arc::new(AtomicBool::new(false));
     // The streams stop when dropped, so they are held until the app exits.
-    let audio = if options.no_audio {
-        None
-    } else {
-        Some(start_audio(&shared, Arc::clone(&is_ready))?)
-    };
+    let audio = if options.no_audio { None } else { Some(start_audio(&shared, Arc::clone(&is_ready))?) };
     let playback = audio.as_ref().map(|audio| audio.playback());
     spawn_cursor_mood(overlay, Arc::clone(&shared), audio.as_ref().map(|audio| audio.playback()));
 
@@ -430,10 +425,7 @@ pub(crate) fn load_api_key(service: &str, account: &str) -> anyhow::Result<ApiKe
 /// speaking, because the model would otherwise hear and interrupt itself.
 /// Nothing is sent before the session is ready, so speech can never reach a session that
 /// does not have its instructions yet.
-fn start_audio(
-    shared: &Arc<Shared>,
-    is_ready: Arc<AtomicBool>,
-) -> anyhow::Result<osd_audio::AudioIo> {
+fn start_audio(shared: &Arc<Shared>, is_ready: Arc<AtomicBool>) -> anyhow::Result<osd_audio::AudioIo> {
     // Filled in once the audio has started: the speaker's queue so the microphone can be
     // muted while it plays.
     let mute_slot: Arc<Mutex<Option<osd_audio::Playback>>> = Arc::new(Mutex::new(None));
