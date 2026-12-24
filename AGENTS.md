@@ -6,7 +6,7 @@ OpenEye is an open-source voice assistant for Linux, written in Rust. There is n
 you start it, you talk, and it works on the screen in front of you.
 
 **Lifecycle split:** OpenEye is the **Linux-only** track. The cross-platform line (Linux + macOS)
-lives in the `bigwalkdoe/openskydrive` fork / `folks/openskydrive` (see `docs/REPOS.md` in the workspace hub).
+lives in the [`bigwalkdoe/openskydrive`](https://github.com/bigwalkdoe/openskydrive) fork.
 
 ## Architecture
 

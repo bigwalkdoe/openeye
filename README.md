@@ -25,11 +25,10 @@
 
 ---
 
-OpenEye is an open-source voice assistant for Linux, written in Rust. There is no chat window:
-you start it, you talk, and it works on the screen in front of you.
+OpenEye is an open-source Linux voice assistant that sees your screen, answers aloud, and controls the pointer and keyboard. There is no chat window: you start it, you talk, and it works on the screen in front of you.
 
 > [!NOTE]
-> **Lifecycle split:** OpenEye is the **Linux-only** track. The cross-platform line (Linux + macOS) lives in the [`bigwalkdoe/openskydrive`](https://github.com/bigwalkdoe/openskydrive) fork (see `docs/REPOS.md` in the workspace hub).
+> **Lifecycle split:** OpenEye is the **Linux-only** track. The cross-platform line (Linux + macOS) lives in the [`bigwalkdoe/openskydrive`](https://github.com/bigwalkdoe/openskydrive) fork.
 
 > [!WARNING]
 > It is early and experimental, and it controls your **real** mouse and keyboard. Read
@@ -234,7 +233,6 @@ cargo clippy --workspace --all-targets
 cargo fmt --all --check
 ```
 
-## Licence
+## License
 
-Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your
-option. OpenEye is an independent project and is not affiliated with OpenAI.
+Licensed under either [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option. See [LICENSE-APACHE](LICENSE-APACHE) and [LICENSE-MIT](LICENSE-MIT). OpenEye is an independent project and is not affiliated with OpenAI.
