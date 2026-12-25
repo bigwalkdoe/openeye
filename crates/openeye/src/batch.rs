@@ -2,6 +2,8 @@
 
 use osd_command::{Command, ParseError, Point};
 // Used by this module's tests/helpers.
+#[cfg(test)]
+use osd_input::InputError;
 use osd_input::{PictureGeometry, ScreenPoint};
 
 /// The failure recorded when the pointer is not where the last command left it.

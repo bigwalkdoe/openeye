@@ -71,7 +71,8 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             } else {
                 let text = std::fs::read_to_string(&latest)
                     .map_err(|error| anyhow::anyhow!("could not read {}: {error}", latest.display()))?;
-                print!("{text}");
+                use std::io::Write;
+                let _ = write!(std::io::stdout(), "{text}");
             }
             Ok(())
         }
@@ -281,5 +282,6 @@ fn hidden_app(app_id: &str) -> bool {
 }
 
 fn print_line(message: &str) {
-    println!("{message}");
+    use std::io::Write;
+    let _ = writeln!(std::io::stdout(), "{message}");
 }
