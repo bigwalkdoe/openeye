@@ -45,9 +45,16 @@ sleep 1500"
     // Linux has no `open` and `window` commands (they are not implemented yet), and its
     // system shortcuts differ by platform. The rest of the instructions are shared.
     #[cfg(target_os = "linux")]
-    let os_specific = "\n\n# Linux notes\n- There is no `open` or `window` command on Linux: opening an app or arranging its window is not available yet. Use the desktop's own shortcuts instead. To switch apps, use the desktop's app switcher (often the Super key or Alt+Tab). To show the desktop, use the desktop's show-desktop shortcut. To take a screenshot, use the desktop's screenshot shortcut (often PrintScreen).";
+    let os_specific = "\n\n# Linux notes\n- There is no `open` or `window` command on Linux: opening an app or arranging its window is not available yet. Use the desktop's own shortcuts instead. To switch apps, use the desktop's app switcher (often the Super key or Alt+Tab). To show the desktop, use the desktop's show-desktop shortcut. To take a screenshot, use the desktop's screenshot shortcut (often PrintScreen).\n- Typing with `text` is not available on Linux yet: it is refused because the frontmost app cannot be verified as safe.";
     #[cfg(not(target_os = "linux"))]
     let os_specific = "";
+
+    // Typing is refused on Linux because the frontmost app cannot be verified as safe.
+    #[cfg(target_os = "linux")]
+    let text_line = "";
+    #[cfg(not(target_os = "linux"))]
+    let text_line =
+        "- `text SOME TEXT` types the rest of the line exactly, including spaces. Click the field first.\n";
 
     // On Linux, `open` and `window` are not available, so the app-switching and window
     // management sections are omitted from the instructions.
@@ -97,8 +104,7 @@ Mouse
 - `scroll DY` scrolls at the pointer; positive DY scrolls down. `scroll DY,DX` also scrolls sideways. Move the pointer over the area first.{on}
 
 Keyboard
-- `text SOME TEXT` types the rest of the line exactly, including spaces. Click the field first.
-- `press KEY` presses a key or shortcut once: `press return`, `press tab`, `press escape`, `press cmd+c`, `press cmd+shift+z`, `press down`. Modifiers: cmd, shift, opt, ctrl, fn. Several keys on one line are pressed in order, and `xN` at the end repeats the whole line N times: `press down left x10` presses down then left, ten times over. A line holds at most 100 presses.
+{text_line}- `press KEY` presses a key or shortcut once: `press return`, `press tab`, `press escape`, `press cmd+c`, `press cmd+shift+z`, `press down`. Modifiers: cmd, shift, opt, ctrl, fn. Several keys on one line are pressed in order, and `xN` at the end repeats the whole line N times: `press down left x10` presses down then left, ten times over. A line holds at most 100 presses.
 - `hold KEY` keeps a key or modifier down (or `hold left` for the mouse button); `release` lets go of everything.
 - `hotkey NAME` runs a system shortcut: {hotkeys}.
 
@@ -143,6 +149,7 @@ label 400,280 orange id tiplabel : Click here{example}"#,
         } else {
             "spotlight, app_switcher, mission_control, application_windows, show_desktop, space_left, space_right, screenshot, screenshot_region, focus_menu_bar, focus_dock, focus_next_window, look_up_word, character_viewer"
         },
+        text_line = text_line,
         max_x = width.saturating_sub(1),
         max_y = height.saturating_sub(1),
     ) + os_specific
