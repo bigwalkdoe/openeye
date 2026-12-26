@@ -77,8 +77,8 @@ for voice sessions; sessions are billed to that key.
 git clone https://github.com/bigwalkdoe/openeye.git
 cd openeye
 
-# 1. Install system packages.
-sudo dnf install $(scripts/linux-deps.sh | tail -1)
+# 1. Install system packages (prints and runs the distro-specific command).
+bash -c "$(scripts/linux-deps.sh)"
 
 # 2. Build the app.
 cargo build -p openeye
